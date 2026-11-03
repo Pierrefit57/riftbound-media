@@ -6,38 +6,59 @@ import { sendEmail } from '../lib/email';
 
 let successMsg = '';
 let errorMsg = '';
+let nameVal = '';
+let emailVal = '';
+let companyVal = '';
+let messageVal = '';
 
 if (Astro.request.method === 'POST') {
   try {
     const formData = await Astro.request.formData();
-    const name = formData.get('name') as string;
-    const email = formData.get('email') as string;
-    const company = formData.get('company') as string;
-    const message = formData.get('message') as string;
+    nameVal = (formData.get('name') as string || '').trim();
+    emailVal = (formData.get('email') as string || '').trim();
+    companyVal = (formData.get('company') as string || '').trim();
+    messageVal = (formData.get('message') as string || '').trim();
+    const honeypot = (formData.get('website_url') as string || '').trim();
 
-    const { error } = await sendEmail({
-      to: 'contact@riftbound-media.fr',
-      subject: `[Partenariat] Demande de ${name}${company ? ` (${company})` : ''}`,
-      html: `
+    // 1. Détection bot Honeypot
+    if (honeypot) {
+      // Simulation de succès pour éviter les relances des bots
+      successMsg = 'Merci ! Votre demande a bien été envoyée. Nous reviendrons vers vous rapidement.';
+    } else if (nameVal.length < 2) {
+      errorMsg = 'Veuillez saisir un nom valide (au moins 2 caractères).';
+    } else if (!emailVal || !emailVal.includes('@')) {
+      errorMsg = 'Veuillez saisir une adresse email valide.';
+    } else if (messageVal.length < 20) {
+      errorMsg = 'Votre message est trop court (au moins 20 caractères requis pour décrire votre projet).';
+    } else {
+      const { error } = await sendEmail({
+        to: 'contact@riftbound-media.fr',
+        subject: `[Partenariat] Demande de ${nameVal}${companyVal ? ` (${companyVal})` : ''}`,
+        html: `
         <div style="font-family: sans-serif; line-height: 1.6; color: #333;">
           <h2 style="color: #E9870F;">Nouvelle demande de partenariat</h2>
-          <p><strong>Nom :</strong> ${name}</p>
-          <p><strong>Email :</strong> ${email}</p>
-          <p><strong>Organisation/Entreprise :</strong> ${company || 'Non spécifié'}</p>
+          <p><strong>Nom :</strong> ${nameVal}</p>
+          <p><strong>Email :</strong> ${emailVal}</p>
+          <p><strong>Organisation/Entreprise :</strong> ${companyVal || 'Non spécifié'}</p>
           <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
           <p><strong>Message :</strong></p>
           <div style="background: #f9f9f9; padding: 15px; border-radius: 8px; border: 1px solid #eee;">
-            ${message.replace(/\n/g, '<br>')}
+            ${messageVal.replace(/\n/g, '<br>')}
           </div>
         </div>
       `,
-    });
+      });
 
-    if (error) {
-      console.error("Erreur d'envoi de formulaire partenariat:", error);
-      errorMsg = "Une erreur est survenue lors de l'envoi du message. Veuillez réessayer.";
-    } else {
-      successMsg = 'Merci ! Votre demande a bien été envoyée. Nous reviendrons vers vous rapidement.';
+      if (error) {
+        console.error("Erreur d'envoi de formulaire partenariat:", error);
+        errorMsg = "Une erreur est survenue lors de l'envoi du message. Veuillez réessayer.";
+      } else {
+        successMsg = 'Merci ! Votre demande a bien été envoyée. Nous reviendrons vers vous rapidement.';
+        nameVal = '';
+        emailVal = '';
+        companyVal = '';
+        messageVal = '';
+      }
     }
   } catch (err) {
     console.error("Exception lors de l'envoi du formulaire partenariat:", err);
@@ -110,6 +131,13 @@ if (Astro.request.method === 'POST') {
                 {errorMsg}
               </div>
             )}
+
+            <!-- Honeypot anti-spam : invisible pour les humains, rempli par les bots -->
+            <div class="hidden" aria-hidden="true" style="display: none;">
+              <label for="website_url">Laissez ce champ vide</label>
+              <input type="text" id="website_url" name="website_url" tabindex="-1" autocomplete="off" />
+            </div>
+
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div class="space-y-2">
                 <label for="name" class="block text-xs font-bold text-rift-400 uppercase tracking-widest pl-1">Nom Complet *</label>
@@ -118,6 +146,8 @@ if (Astro.request.method === 'POST') {
                   id="name" 
                   name="name" 
                   required 
+                  minlength="2"
+                  value={nameVal}
                   placeholder="Votre nom"
                   class="w-full px-4 py-3.5 rounded-xl bg-rift-950/50 border border-rift-700 text-rift-100 placeholder-rift-600 focus:outline-none focus:border-accent-spirit focus:ring-1 focus:ring-accent-spirit transition-all text-sm font-medium"
                 />
@@ -129,6 +159,7 @@ if (Astro.request.method === 'POST') {
                   id="email" 
                   name="email" 
                   required 
+                  value={emailVal}
                   placeholder="votre.email@exemple.com"
                   class="w-full px-4 py-3.5 rounded-xl bg-rift-950/50 border border-rift-700 text-rift-100 placeholder-rift-600 focus:outline-none focus:border-accent-spirit focus:ring-1 focus:ring-accent-spirit transition-all text-sm font-medium"
                 />
@@ -141,26 +172,28 @@ if (Astro.request.method === 'POST') {
                 type="text" 
                 id="company" 
                 name="company" 
+                value={companyVal}
                 placeholder="Le nom de votre structure"
                 class="w-full px-4 py-3.5 rounded-xl bg-rift-950/50 border border-rift-700 text-rift-100 placeholder-rift-600 focus:outline-none focus:border-accent-spirit focus:ring-1 focus:ring-accent-spirit transition-all text-sm font-medium"
               />
             </div>
 
             <div class="space-y-2">
-              <label for="message" class="block text-xs font-bold text-rift-400 uppercase tracking-widest pl-1">Parlez-nous de votre projet *</label>
+              <label for="message" class="block text-xs font-bold text-rift-400 uppercase tracking-widest pl-1">Parlez-nous de votre projet * (min. 20 caractères)</label>
               <textarea 
                 id="message" 
                 name="message" 
                 rows="5" 
                 required 
+                minlength="20"
                 placeholder="Comment envisagez-vous une collaboration avec Riftbound Media ?"
                 class="w-full px-4 py-3.5 rounded-xl bg-rift-950/50 border border-rift-700 text-rift-100 placeholder-rift-600 focus:outline-none focus:border-accent-spirit focus:ring-1 focus:ring-accent-spirit transition-all text-sm font-medium resize-none"
-              ></textarea>
+              >{messageVal}</textarea>
             </div>
 
             <button 
               type="submit" 
-              class="w-full px-8 py-4 rounded-xl bg-accent-spirit text-white font-display font-bold tracking-widest uppercase text-sm transition-all hover:bg-accent-spirit/90 hover:shadow-lg hover:shadow-accent-spirit/20 hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-3 group"
+              class="w-full px-8 py-4 rounded-xl bg-accent-spirit text-white font-display font-bold tracking-widest uppercase text-sm transition-all hover:bg-accent-spirit/90 hover:shadow-lg hover:shadow-accent-spirit/20 hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-3 group cursor-pointer"
             >
               Envoyer la proposition
               <svg class="w-5 h-5 group-hover:translate-x-1 group-hover:-translate-y-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
