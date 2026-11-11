@@ -10,30 +10,55 @@ if (Astro.locals.user) {
 
 let errorMsg = '';
 let successMsg = '';
+let usernameVal = '';
+let emailVal = '';
 
 if (Astro.request.method === 'POST') {
   const formData = await Astro.request.formData();
-  const email = formData.get('email') as string;
-  const password = formData.get('password') as string;
-  const username = formData.get('username') as string;
+  emailVal = (formData.get('email') as string || '').trim();
+  const password = formData.get('password') as string || '';
+  usernameVal = (formData.get('username') as string || '').trim();
+  const honeypot = (formData.get('website_url') as string || '').trim();
+  const formTs = Number(formData.get('_form_ts') || 0);
+  const now = Date.now();
+  const diff = now - formTs;
 
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { full_name: username },
-      emailRedirectTo: `${Astro.url.origin}/auth/confirm`,
-    },
-  });
+  // 1. Détection bot Honeypot (champ invisible rempli)
+  // 2. Détection bot Time-trap (soumission instantanée en moins de 2 secondes ou absence d'horodatage)
+  const isBot = Boolean(honeypot) || !formTs || isNaN(formTs) || diff < 2000;
 
-  if (error) {
-    errorMsg = error.message === 'User already registered'
-      ? 'Un compte existe déjà avec cet email.'
-      : 'Erreur lors de l\'inscription. Veuillez réessayer.';
-  } else {
+  if (isBot) {
+    // Faux succès pour tromper le bot et protéger le quota Resend / réputation de domaine
     successMsg = 'Compte créé ! Vérifiez votre email pour confirmer votre inscription.';
+  } else if (!usernameVal || usernameVal.length < 2) {
+    errorMsg = "Le nom d'utilisateur doit comporter au moins 2 caractères.";
+  } else if (!emailVal || !emailVal.includes('@')) {
+    errorMsg = 'Veuillez saisir une adresse email valide.';
+  } else if (!password || password.length < 6) {
+    errorMsg = 'Le mot de passe doit comporter au moins 6 caractères.';
+  } else {
+    const { data, error } = await supabase.auth.signUp({
+      email: emailVal,
+      password,
+      options: {
+        data: { full_name: usernameVal },
+        emailRedirectTo: `${Astro.url.origin}/auth/confirm`,
+      },
+    });
+
+    if (error) {
+      errorMsg = error.message === 'User already registered'
+        ? 'Un compte existe déjà avec cet email.'
+        : 'Erreur lors de l\'inscription. Veuillez réessayer.';
+    } else {
+      successMsg = 'Compte créé ! Vérifiez votre email pour confirmer votre inscription.';
+      usernameVal = '';
+      emailVal = '';
+    }
   }
 }
+
+const renderTimestamp = Date.now();
 ---
 
 <MainLayout title="Inscription">
@@ -80,6 +105,15 @@ if (Astro.request.method === 'POST') {
             </div>
           )}
 
+          <!-- Honeypot anti-bot : invisible pour les utilisateurs humains -->
+          <div class="hidden" aria-hidden="true" style="display: none;">
+            <label for="website_url">Laissez ce champ vide</label>
+            <input type="text" id="website_url" name="website_url" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <!-- Time-trap anti-bot -->
+          <input type="hidden" name="_form_ts" value={renderTimestamp} />
+
           <div>
             <label for="username" class="block text-sm font-medium text-rift-200 mb-1.5">Nom d'utilisateur</label>
             <input
@@ -87,6 +121,8 @@ if (Astro.request.method === 'POST') {
               id="username"
               name="username"
               required
+              minlength="2"
+              value={usernameVal}
               class="w-full px-4 py-2.5 rounded-xl bg-rift-900/50 border border-rift-700 text-rift-100 placeholder-rift-500 focus:outline-none focus:border-accent-spirit/50 focus:ring-2 focus:ring-accent-spirit/15 transition-all duration-300"
               placeholder="VoidReaver57"
             />
@@ -99,6 +135,7 @@ if (Astro.request.method === 'POST') {
               id="email"
               name="email"
               required
+              value={emailVal}
               class="w-full px-4 py-2.5 rounded-xl bg-rift-900/50 border border-rift-700 text-rift-100 placeholder-rift-500 focus:outline-none focus:border-accent-spirit/50 focus:ring-2 focus:ring-accent-spirit/15 transition-all duration-300"
               placeholder="vous@exemple.com"
             />
@@ -119,7 +156,7 @@ if (Astro.request.method === 'POST') {
 
           <button
             type="submit"
-            class="w-full px-4 py-3 rounded-xl bg-accent-spirit text-white font-semibold hover:bg-accent-spirit/90 shadow-spirit transition-all duration-300 hover:-translate-y-0.5"
+            class="w-full px-4 py-3 rounded-xl bg-accent-spirit text-white font-semibold hover:bg-accent-spirit/90 shadow-spirit transition-all duration-300 hover:-translate-y-0.5 cursor-pointer"
           >
             Créer mon compte
           </button>
