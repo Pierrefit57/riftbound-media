@@ -1,0 +1,576 @@
+---
+export interface RuleItem {
+  id: string;
+  depth: number;
+  text: string;
+}
+
+export interface Chapter {
+  id: string;
+  title: string;
+  rules: RuleItem[];
+}
+
+export interface LangDataset {
+  code: 'en' | 'fr';
+  heading: string;
+  pdfUrl: string;
+  pdfLabel: string;
+  chapters: Chapter[];
+}
+
+interface Props {
+  datasets: LangDataset[];
+  version?: string;
+  updatedAt: string;
+}
+
+const { datasets, version, updatedAt } = Astro.props;
+const totalRules = datasets[0]?.chapters.reduce((acc, ch) => acc + ch.rules.length, 0) || 0;
+
+function getTopSections(ch: Chapter) {
+  return ch.rules.filter((r) => !r.id.includes('.') && r.text.length <= 65);
+}
+
+const validIdsByLang = new Map<string, Set<string>>();
+for (const ds of datasets) {
+  const ids = new Set<string>();
+  for (const ch of ds.chapters) {
+    for (const r of ch.rules) ids.add(r.id);
+  }
+  validIdsByLang.set(ds.code, ids);
+}
+
+function splitRuleRefs(text: string, validIds: Set<string>) {
+  const re = /\b(\d{3}\.\d+(?:\.[a-z0-9]+)*)\b/gi;
+  const segments: Array<{ text: string; refId?: string }> = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    const rawId = match[1];
+    if (!validIds.has(rawId)) continue;
+    if (match.index > lastIndex) {
+      segments.push({ text: text.slice(lastIndex, match.index) });
+    }
+    segments.push({ text: rawId, refId: rawId });
+    lastIndex = re.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    segments.push({ text: text.slice(lastIndex) });
+  }
+  return segments.length > 0 ? segments : [{ text }];
+}
+---
+
+<div class="rules-reader-root">
+  <!-- Header Bar -->
+  <div class="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-rift-700/50 pb-5">
+    <div>
+      <div class="flex items-center gap-2 text-xs font-display tracking-[0.2em] uppercase text-[#7c8ce4] mb-1.5">
+        <span data-lang-block="en">{totalRules} rules</span>
+        <span data-lang-block="fr" class="hidden">{totalRules} règles</span>
+      </div>
+      <h2 class="text-2xl md:text-3xl font-display font-bold text-rift-50">
+        {datasets.map((ds) => (
+          <span data-lang-block={ds.code} class:list={[ds.code === 'fr' ? 'hidden' : '']}>{ds.heading}</span>
+        ))}
+        {version && <span class="text-accent-spirit ml-1.5">v {version}</span>}
+      </h2>
+      <p class="text-sm text-rift-400 mt-1">
+        <span data-lang-block="en">Last updated:</span>
+        <span data-lang-block="fr" class="hidden">Dernière mise à jour :</span>
+        <span class="text-emerald-400 font-medium ml-1">{updatedAt}</span>
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <!-- Language Toggle (EN first) -->
+      <div class="h-10 inline-flex items-center gap-1.5 px-2.5 rounded-xl bg-rift-800/80 border border-rift-700/60">
+        <button type="button" class="lang-switch-btn p-1.5 rounded-lg bg-rift-700/80 ring-1 ring-accent-spirit/60 transition-all" data-switch-lang="en" aria-label="English" title="English">
+          <svg width="24" height="15" viewBox="0 0 24 16" fill="none" class="rounded-sm block"><rect width="24" height="16" fill="#012169"/><path d="M0 0L24 16M24 0L0 16" stroke="white" stroke-width="2.5"/><path d="M0 0L24 16M24 0L0 16" stroke="#C8102E" stroke-width="1.2"/><path d="M12 0V16M0 8H24" stroke="white" stroke-width="4.5"/><path d="M12 0V16M0 8H24" stroke="#C8102E" stroke-width="2.5"/></svg>
+        </button>
+        <button type="button" class="lang-switch-btn p-1.5 rounded-lg opacity-60 hover:opacity-100 transition-all" data-switch-lang="fr" aria-label="Français" title="Français">
+          <svg width="24" height="15" viewBox="0 0 24 16" fill="none" class="rounded-sm block"><rect width="8" height="16" fill="#002395"/><rect x="8" width="8" height="16" fill="white"/><rect x="16" width="8" height="16" fill="#ED2939"/></svg>
+        </button>
+      </div>
+
+      {version && (
+        <label class="h-10 inline-flex items-center gap-2 px-3.5 rounded-xl bg-rift-800/80 border border-rift-700/60 text-xs text-rift-300 leading-none">
+          <span class="text-rift-400">Version</span>
+          <select id="version-select" class="bg-transparent text-accent-spirit font-semibold text-xs leading-none py-0 focus:outline-none cursor-pointer">
+            <option value={version} selected class="bg-rift-900 text-rift-100">v {version} (Radiance)</option>
+          </select>
+        </label>
+      )}
+
+      {datasets.map((ds) => (
+        <a
+          data-lang-block={ds.code}
+          href={ds.pdfUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class:list={[
+            'h-10 inline-flex items-center gap-2 px-4 rounded-xl bg-rift-800/80 hover:bg-rift-700/80 border border-rift-700/60 text-xs font-semibold text-rift-200 transition-colors',
+            ds.code === 'fr' ? 'hidden' : '',
+          ]}
+        >
+          <svg class="w-4 h-4 text-accent-spirit shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          {ds.pdfLabel}
+        </a>
+      ))}
+    </div>
+  </div>
+
+  <!-- Search + Mobile TOC toggle -->
+  <div class="mb-6 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+    <div class="relative flex-1">
+      <input
+        type="text"
+        id="rules-search"
+        placeholder="Search a rule (e.g. 103.2, legend, chain, shield...)"
+        class="w-full pl-10 pr-28 py-2.5 rounded-xl bg-rift-800/90 border border-rift-700/60 text-rift-100 placeholder-rift-500 focus:border-accent-spirit focus:ring-1 focus:ring-accent-spirit outline-none text-sm"
+      />
+      <svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-rift-500 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+      </svg>
+      <span id="rules-search-count" class="hidden absolute right-9 top-1/2 -translate-y-1/2 text-xs text-accent-spirit font-medium"></span>
+      <button id="rules-search-clear" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-rift-400 hover:text-rift-100" aria-label="Clear">✕</button>
+    </div>
+
+    <button
+      id="mobile-toc-btn"
+      type="button"
+      class="lg:hidden inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rift-800 border border-rift-700/60 text-sm font-medium text-rift-200"
+    >
+      <span data-lang-block="en">Contents</span>
+      <span data-lang-block="fr" class="hidden">Sommaire</span>
+    </button>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)] gap-8 items-start">
+    <!-- Sticky Sidebar TOC -->
+    <aside id="rules-toc" class="hidden lg:block lg:sticky lg:top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2 space-y-3 bg-rift-800/40 lg:bg-transparent p-4 lg:p-0 rounded-2xl border lg:border-0 border-rift-700/50">
+      <p class="text-xs font-display font-bold uppercase tracking-widest text-rift-400 px-2">
+        <span data-lang-block="en">Contents</span>
+        <span data-lang-block="fr" class="hidden">Sommaire</span>
+      </p>
+
+      {datasets.map((ds) => (
+        <nav data-lang-block={ds.code} class:list={['space-y-2', ds.code === 'fr' ? 'hidden' : '']}>
+          {ds.chapters.map((ch) => {
+            const sections = getTopSections(ch);
+            return (
+              <div class="space-y-1">
+                <a
+                  href={`#${ds.code}-chap-${ch.id}`}
+                  data-toc-chapter={`${ds.code}-${ch.id}`}
+                  class="toc-chapter-link block px-2.5 py-1.5 rounded-lg text-sm font-semibold text-rift-200 hover:text-accent-spirit hover:bg-rift-800/60 transition-colors"
+                >
+                  <span class="text-accent-spirit font-sans font-bold tabular-nums mr-1.5">{ch.id}.</span>{ch.title}
+                </a>
+                {sections.length > 0 && (
+                  <div class="pl-3 space-y-0.5 border-l border-rift-700/50 ml-3">
+                    {sections.slice(0, 12).map((sec) => (
+                      <a
+                        href={`#${ds.code}-rule-${sec.id}`}
+                        class="block px-2 py-1 text-xs text-rift-400 hover:text-rift-100 truncate transition-colors"
+                      >
+                        <span class="font-sans font-semibold tabular-nums text-rift-500 mr-1.5">{sec.id}</span>{sec.text}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+      ))}
+    </aside>
+
+    <!-- Main Rules Content -->
+    <div id="rules-content" class="space-y-10 min-w-0">
+      {datasets.map((ds) => (
+        <div data-lang-block={ds.code} data-lang-container={ds.code} class:list={['space-y-10', ds.code === 'fr' ? 'hidden' : '']}>
+          {ds.chapters.map((ch) => (
+            <section id={`${ds.code}-chap-${ch.id}`} data-chapter={`${ds.code}-${ch.id}`} class="scroll-mt-24 bg-rift-800/35 border border-rift-700/50 rounded-2xl p-3.5 sm:p-8">
+              <div class="flex items-center gap-3 pb-4 mb-6 border-b border-rift-700/50">
+                <span class="px-2.5 py-1 rounded-lg bg-[#7c8ce4]/15 border border-[#7c8ce4]/30 text-[#7c8ce4] font-sans tabular-nums text-sm font-bold">
+                  {ch.id}
+                </span>
+                <h3 class="text-lg sm:text-2xl font-display font-bold text-rift-50 break-words">{ch.title}</h3>
+              </div>
+
+              <div class="space-y-2">
+                {ch.rules.map((rule) => {
+                  const isSectionTitle = !rule.id.includes('.') && rule.text.length <= 65;
+                  const parts = rule.text.split('\n');
+                  const mainText = parts[0];
+                  const examples = parts.slice(1);
+                  const indentClass =
+                    rule.depth === 0 ? '' :
+                    rule.depth === 1 ? 'pl-2.5 sm:pl-6 border-l border-rift-700/40' :
+                    rule.depth === 2 ? 'pl-3.5 sm:pl-9 border-l border-rift-700/30' :
+                    'pl-4 sm:pl-12 border-l border-rift-700/25';
+
+                  return (
+                    <div
+                      id={`${ds.code}-rule-${rule.id}`}
+                      data-rule-item
+                      data-search={`${rule.id} ${rule.text}`.toLowerCase()}
+                      class:list={[
+                        'group scroll-mt-28 rounded-lg px-1.5 sm:px-2.5 py-1.5 transition-colors hover:bg-rift-800/50',
+                        indentClass,
+                        isSectionTitle ? 'mt-5 pt-3' : '',
+                      ]}
+                    >
+                      <div class="flex items-start gap-2">
+                        <div class="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2.5">
+                          <a
+                            href={`#rule-${rule.id}`}
+                            data-copy-rule={`rule-${rule.id}`}
+                            title={`Copy link to rule ${rule.id}`}
+                            class:list={[
+                              'shrink-0 font-bold tabular-nums text-accent-spirit/90 hover:text-accent-forge select-all w-fit',
+                              isSectionTitle ? 'font-display text-base sm:text-lg' : 'font-sans text-xs sm:text-sm',
+                            ]}
+                          >
+                            {rule.id}.
+                          </a>
+                          <div class="min-w-0 flex-1">
+                            <p
+                              data-highlight-target
+                              class:list={[
+                              'leading-relaxed text-sm sm:text-[15px] break-words',
+                              isSectionTitle ? 'font-display font-bold text-rift-50 text-base sm:text-lg' : 'text-rift-200',
+                            ]}>
+                              {splitRuleRefs(mainText, validIdsByLang.get(ds.code)!).map((seg) =>
+                                seg.refId ? (
+                                  <a href={`#rule-${seg.refId}`} data-ref-link={`rule-${seg.refId}`} class="text-accent-spirit underline decoration-accent-spirit/40 hover:decoration-accent-spirit font-medium">
+                                    {seg.text}
+                                  </a>
+                                ) : (
+                                  seg.text
+                                )
+                              )}
+                            </p>
+                            {examples.map((ex) => (
+                              <p data-highlight-target class="mt-2 text-xs sm:text-sm text-rift-300 bg-rift-900/70 border-l-2 border-[#7c8ce4]/60 px-3 py-2 rounded-r-lg leading-relaxed break-words">
+                                {splitRuleRefs(ex, validIdsByLang.get(ds.code)!).map((seg) =>
+                                  seg.refId ? (
+                                    <a href={`#rule-${seg.refId}`} data-ref-link={`rule-${seg.refId}`} class="text-accent-spirit underline decoration-accent-spirit/40 hover:decoration-accent-spirit font-medium">
+                                      {seg.text}
+                                    </a>
+                                  ) : (
+                                    seg.text
+                                  )
+                                )}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          data-copy-rule={`rule-${rule.id}`}
+                          title={`Copy link to rule ${rule.id}`}
+                          aria-label={`Copy link to rule ${rule.id}`}
+                          class="shrink-0 self-start mt-0.5 p-1.5 rounded-lg text-rift-400 hover:text-accent-spirit hover:bg-rift-700/60 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-all"
+                        >
+                          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      ))}
+
+      <div id="rules-no-results" class="hidden text-center py-16 bg-rift-800/30 rounded-2xl border border-rift-700/40">
+        <p class="text-rift-400">Aucune règle trouvée / No matching rules found.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Copy toast -->
+<div id="copy-toast" class="fixed bottom-20 right-6 z-[95] px-4 py-2 rounded-xl bg-accent-spirit text-rift-950 font-semibold text-xs shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
+  Link copied!
+</div>
+
+<!-- Back to top button -->
+<button
+  id="back-to-top"
+  type="button"
+  aria-label="Back to top"
+  class="fixed bottom-6 right-6 z-[90] w-11 h-11 rounded-full bg-rift-800/95 hover:bg-accent-spirit text-accent-spirit hover:text-rift-950 border border-accent-spirit/40 shadow-lg flex items-center justify-center opacity-0 translate-y-2 pointer-events-none transition-all duration-200"
+>
+  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+  </svg>
+</button>
+
+<script>
+  const searchInput = document.getElementById('rules-search') as HTMLInputElement;
+  const searchCount = document.getElementById('rules-search-count');
+  const searchClear = document.getElementById('rules-search-clear');
+  const noResults = document.getElementById('rules-no-results');
+  const mobileTocBtn = document.getElementById('mobile-toc-btn');
+  const tocEl = document.getElementById('rules-toc');
+  const copyToast = document.getElementById('copy-toast');
+  const backToTopBtn = document.getElementById('back-to-top');
+  const switchBtns = document.querySelectorAll<HTMLButtonElement>('[data-switch-lang]');
+
+  let currentLang: 'en' | 'fr' = 'en';
+
+  window.addEventListener('scroll', () => {
+    const show = window.scrollY > 300;
+    if (backToTopBtn) {
+      backToTopBtn.classList.toggle('opacity-0', !show);
+      backToTopBtn.classList.toggle('translate-y-2', !show);
+      backToTopBtn.classList.toggle('pointer-events-none', !show);
+    }
+  }, { passive: true });
+
+  backToTopBtn?.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  mobileTocBtn?.addEventListener('click', () => {
+    tocEl?.classList.toggle('hidden');
+  });
+
+  tocEl?.querySelectorAll('a').forEach((a) => {
+    a.addEventListener('click', () => {
+      if (window.innerWidth < 1024) tocEl.classList.add('hidden');
+    });
+  });
+
+  function flashRule(el: HTMLElement | null) {
+    if (!el) return;
+    el.classList.add('bg-accent-spirit/15', 'ring-1', 'ring-accent-spirit/50');
+    setTimeout(() => {
+      el.classList.remove('bg-accent-spirit/15', 'ring-1', 'ring-accent-spirit/50');
+    }, 2200);
+  }
+
+  function scrollToRuleFromHash() {
+    const hash = window.location.hash.replace(/^#/, '');
+    if (!hash) return;
+    const direct = document.getElementById(hash);
+    if (direct) {
+      direct.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      flashRule(direct);
+      return;
+    }
+    if (hash.startsWith('rule-')) {
+      const langTarget = document.getElementById(`${currentLang}-${hash}`);
+      if (langTarget) {
+        langTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        flashRule(langTarget);
+      }
+    }
+  }
+
+  window.addEventListener('hashchange', scrollToRuleFromHash);
+  if (window.location.hash) {
+    requestAnimationFrame(scrollToRuleFromHash);
+  }
+
+  // Keyboard shortcut: "/" focuses search
+  window.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+      e.preventDefault();
+      searchInput?.focus();
+    }
+  });
+
+  function setLanguage(lang: 'en' | 'fr') {
+    currentLang = lang;
+    document.querySelectorAll<HTMLElement>('[data-lang-block]').forEach((el) => {
+      el.classList.toggle('hidden', el.dataset.langBlock !== lang);
+    });
+
+    switchBtns.forEach((btn) => {
+      const active = btn.dataset.switchLang === lang;
+      btn.classList.toggle('bg-rift-700/80', active);
+      btn.classList.toggle('ring-1', active);
+      btn.classList.toggle('ring-accent-spirit/60', active);
+      btn.classList.toggle('opacity-60', !active);
+    });
+
+    if (searchInput) {
+      searchInput.placeholder =
+        lang === 'en'
+          ? 'Search a rule (e.g. 103.2, legend, chain, shield...)'
+          : 'Rechercher une règle (ex: 103.2, légende, chaîne, bouclier...)';
+    }
+    if (copyToast) {
+      copyToast.textContent = lang === 'en' ? 'Link copied!' : 'Lien copié !';
+    }
+
+    filterRules(searchInput?.value || '');
+  }
+
+  switchBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const lang = btn.dataset.switchLang as 'en' | 'fr';
+      if (lang && lang !== currentLang) setLanguage(lang);
+    });
+  });
+
+  function applyHighlight(el: HTMLElement, terms: string[]) {
+    if (el.dataset.origHtml === undefined) {
+      el.dataset.origHtml = el.innerHTML;
+    }
+    if (terms.length === 0) {
+      if (el.dataset.highlighted === '1') {
+        el.innerHTML = el.dataset.origHtml;
+        delete el.dataset.highlighted;
+      }
+      return;
+    }
+
+    if (el.dataset.highlighted === '1') {
+      el.innerHTML = el.dataset.origHtml;
+    }
+
+    const pattern = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const re = new RegExp(`(${pattern})`, 'gi');
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const textNodes: Text[] = [];
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && re.test(node.nodeValue)) {
+        textNodes.push(node as Text);
+      }
+      re.lastIndex = 0;
+    }
+
+    if (textNodes.length === 0) {
+      delete el.dataset.highlighted;
+      return;
+    }
+
+    for (const textNode of textNodes) {
+      const parts = (textNode.nodeValue || '').split(re);
+      const frag = document.createDocumentFragment();
+      parts.forEach((part, idx) => {
+        if (idx % 2 === 1) {
+          const mark = document.createElement('mark');
+          mark.className = 'bg-accent-spirit/30 text-rift-50 rounded px-0.5 font-medium';
+          mark.textContent = part;
+          frag.appendChild(mark);
+        } else if (part) {
+          frag.appendChild(document.createTextNode(part));
+        }
+      });
+      textNode.parentNode?.replaceChild(frag, textNode);
+    }
+    el.dataset.highlighted = '1';
+  }
+
+  let timer: ReturnType<typeof setTimeout>;
+  function filterRules(query: string) {
+    const q = query.toLowerCase().trim();
+    const terms = q.split(/\s+/).filter(Boolean);
+    if (searchClear) searchClear.classList.toggle('hidden', terms.length === 0);
+
+    const container = document.querySelector<HTMLElement>(`[data-lang-container="${currentLang}"]`);
+    if (!container) return;
+
+    const chapters = container.querySelectorAll<HTMLElement>('[data-chapter]');
+    const ruleItems = container.querySelectorAll<HTMLElement>('[data-rule-item]');
+
+    if (terms.length === 0) {
+      ruleItems.forEach((el) => {
+        el.style.display = '';
+        el.querySelectorAll<HTMLElement>('[data-highlight-target]').forEach((t) => applyHighlight(t, []));
+      });
+      chapters.forEach((ch) => (ch.style.display = ''));
+      searchCount?.classList.add('hidden');
+      noResults?.classList.add('hidden');
+      return;
+    }
+
+    let matches = 0;
+    chapters.forEach((ch) => {
+      let chMatches = 0;
+      ch.querySelectorAll<HTMLElement>('[data-rule-item]').forEach((el) => {
+        const haystack = el.dataset.search || '';
+        const hit = terms.every((term) => haystack.includes(term));
+        el.style.display = hit ? '' : 'none';
+        el.querySelectorAll<HTMLElement>('[data-highlight-target]').forEach((t) =>
+          applyHighlight(t, hit ? terms : [])
+        );
+        if (hit) {
+          matches++;
+          chMatches++;
+        }
+      });
+      ch.style.display = chMatches > 0 ? '' : 'none';
+    });
+
+    if (searchCount) {
+      searchCount.textContent = `${matches} ${currentLang === 'en' ? 'results' : 'résultat' + (matches > 1 ? 's' : '')}`;
+      searchCount.classList.remove('hidden');
+    }
+    noResults?.classList.toggle('hidden', matches > 0);
+  }
+
+  searchInput?.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => filterRules(searchInput.value), 160);
+  });
+
+  searchClear?.addEventListener('click', () => {
+    if (searchInput) searchInput.value = '';
+    filterRules('');
+    searchInput?.focus();
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-copy-rule]').forEach((el) => {
+    el.addEventListener('click', async () => {
+      const ruleHash = el.dataset.copyRule;
+      const url = `${window.location.origin}${window.location.pathname}#${ruleHash}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        if (copyToast) {
+          copyToast.classList.remove('opacity-0');
+          setTimeout(() => copyToast.classList.add('opacity-0'), 1400);
+        }
+      } catch {
+        // Ignore clipboard errors
+      }
+    });
+  });
+
+  const tocLinks = document.querySelectorAll<HTMLAnchorElement>('[data-toc-chapter]');
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const id = (entry.target as HTMLElement).dataset.chapter;
+          tocLinks.forEach((a) => {
+            const active = a.dataset.tocChapter === id;
+            a.classList.toggle('bg-rift-800/80', active);
+            a.classList.toggle('text-accent-spirit', active);
+          });
+        }
+      }
+    },
+    { rootMargin: '-20% 0px -70% 0px' }
+  );
+  document.querySelectorAll<HTMLElement>('[data-chapter]').forEach((ch) => observer.observe(ch));
+</script>
+
+<style is:global>
+  html {
+    scroll-behavior: smooth;
+  }
+</style>

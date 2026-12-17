@@ -2,8 +2,13 @@
 export const prerender = false;
 
 import MainLayout from '../../layouts/MainLayout.astro';
-import PDFViewer from '../../components/PDFViewer.tsx';
+import RulesReader from '../../components/RulesReader.astro';
 import ErrataViewer from '../../components/ErrataViewer.tsx';
+import coreRulesEn from '../../data/rules-en-v1.5.json';
+import coreRulesFr from '../../data/rules-fr-v1.5.json';
+import tournamentRulesEn from '../../data/tournament-rules-en-v1.5.json';
+import tournamentRulesFr from '../../data/tournament-rules-fr-v1.5.json';
+import errataSets from '../../data/errata-sets.json';
 import { supabase } from '../../lib/supabase';
 import { proxyUrl } from '../../lib/proxy';
 import { articleUrl } from '../../lib/articleUrl';
@@ -20,42 +25,29 @@ if (!validTabs.includes(tab!)) {
 Astro.response.headers.set('Cache-Control', 'private, max-age=60');
 
 const activeTab = tab!;
+const selectCols = 'id, title, slug, summary, image_url, tags, published_at, article_number';
 
-// Fetch metadata for the visual errata articles
-const { data: visualArticleRadiance } = await supabase
-  .from('articles')
-  .select('id, title, slug, summary, image_url, tags, published_at, article_number')
-  .eq('article_number', 68)
-  .single();
-
-const { data: visualArticleUnleashed } = await supabase
-  .from('articles')
-  .select('id, title, slug, summary, image_url, tags, published_at, article_number')
-  .eq('slug', 'les-errata-unleashed')
-  .single();
-
-const { data: visualArticleSpiritforged } = await supabase
-  .from('articles')
-  .select('id, title, slug, summary, image_url, tags, published_at, article_number')
-  .eq('slug', 'les-errata-spiritforged')
-  .single();
-
-const { data: visualArticleOrigins } = await supabase
-  .from('articles')
-  .select('id, title, slug, summary, image_url, tags, published_at, article_number')
-  .eq('slug', 'les-errata-origins')
-  .single();
-
-const { data: visualArticleVendetta } = await supabase
-  .from('articles')
-  .select('id, title, slug, summary, image_url, tags, published_at, article_number')
-  .eq('article_number', 51)
-  .single();
+const [
+  { data: visualArticleRadiance },
+  { data: visualArticleUnleashed },
+  { data: visualArticleSpiritforged },
+  { data: visualArticleOrigins },
+  { data: visualArticleVendetta },
+] = activeTab === 'errata'
+  ? await Promise.all([
+      supabase.from('articles').select(selectCols).eq('article_number', 68).single(),
+      supabase.from('articles').select(selectCols).eq('slug', 'les-errata-unleashed').single(),
+      supabase.from('articles').select(selectCols).eq('slug', 'les-errata-spiritforged').single(),
+      supabase.from('articles').select(selectCols).eq('slug', 'les-errata-origins').single(),
+      supabase.from('articles').select(selectCols).eq('article_number', 51).single(),
+    ])
+  : [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null }];
 
 const errataArticles = [
   {
     title: "Errata Radiance",
     content: "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/PDFrules/Errata%20Radiance.pdf",
+    entries: errataSets.radiance,
     date: "09-10-2026",
     activeClass: "bg-[#7c8ce4] text-rift-950 border-[#7c8ce4] shadow-[#7c8ce4]/20",
     textClass: "text-[#7c8ce4]",
@@ -71,6 +63,7 @@ const errataArticles = [
   {
     title: "Errata Vendetta",
     content: "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/PDFrules/errata%20Vendetta.pdf",
+    entries: errataSets.vendetta,
     date: "23-07-2026",
     activeClass: "bg-[#a01c40] text-white border-[#a01c40] shadow-[#a01c40]/20",
     textClass: "text-[#a01c40]",
@@ -86,6 +79,7 @@ const errataArticles = [
   {
     title: "Errata Unleashed",
     content: "/pdfs/errata-unleashed.pdf",
+    entries: errataSets.unleashed,
     date: "03-04-2026",
     activeClass: "bg-[#722d6c] text-white border-[#722d6c] shadow-[#722d6c]/20",
     textClass: "text-[#722d6c]",
@@ -101,6 +95,7 @@ const errataArticles = [
   {
     title: "Errata Spiritforged",
     content: "/pdfs/errata-spiritforged.pdf",
+    entries: errataSets.spiritforged,
     date: "14-01-2026",
     activeClass: "bg-[#A5A9B4] text-rift-950 border-[#A5A9B4] shadow-[#A5A9B4]/20",
     textClass: "text-[#A5A9B4]",
@@ -116,6 +111,7 @@ const errataArticles = [
   {
     title: "Errata Origins",
     content: "/pdfs/errata-origins.pdf",
+    entries: errataSets.origins,
     date: "21-10-2025",
     activeClass: "bg-[#C5A059] text-rift-950 border-[#C5A059] shadow-[#C5A059]/20",
     textClass: "text-[#C5A059]",
@@ -155,7 +151,7 @@ const meta = tabMeta[activeTab];
     })} />
   )}
 
-  <div class="relative pt-16 pb-24 overflow-hidden">
+  <div class="relative pt-16 pb-24 overflow-x-clip">
     <!-- Radiance Shading Background -->
     <div class="absolute inset-x-0 top-0 h-[500px] pointer-events-none z-0" style="background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124,140,228,0.30), transparent);"></div>
 
@@ -196,66 +192,52 @@ const meta = tabMeta[activeTab];
     <!-- Core Rules Content -->
     {activeTab === 'base' && (
       <div id="core-rules" class="rules-content">
-        <div class="bg-rift-800/50 border border-rift-700/50 rounded-2xl p-4 md:p-8 text-center text-rift-300">
-          <div class="relative flex flex-col md:flex-row items-center justify-center md:justify-between gap-2 mb-6">
-            <div class="lang-toggle flex items-center gap-1">
-              <button class="lang-btn active" data-lang="en" data-section="core" aria-label="English">
-                <svg width="28" height="18" viewBox="0 0 24 16" fill="none" class="rounded-sm"><rect width="24" height="16" fill="#012169"/><path d="M0 0L24 16M24 0L0 16" stroke="white" stroke-width="3"/><path d="M0 0L24 16M24 0L0 16" stroke="#C8102E" stroke-width="1.5"/><path d="M12 0V16M0 8H24" stroke="white" stroke-width="5"/><path d="M12 0V16M0 8H24" stroke="#C8102E" stroke-width="3"/></svg>
-              </button>
-              <button class="lang-btn" data-lang="fr" data-section="core" aria-label="Français">
-                <svg width="28" height="18" viewBox="0 0 24 16" fill="none" class="rounded-sm"><rect width="8" height="16" fill="#002395"/><rect x="8" width="8" height="16" fill="white"/><rect x="16" width="8" height="16" fill="#ED2939"/></svg>
-              </button>
-            </div>
-            <div class="md:absolute md:left-1/2 md:-translate-x-1/2 w-full md:w-auto text-center">
-              <h2 class="text-2xl font-display font-bold text-accent-spirit" data-lang-content="en" data-section="core">
-                Core Rules <span class="text-rift-400 font-normal ml-2 text-lg">v 1.5</span>
-              </h2>
-              <h2 class="text-2xl font-display font-bold text-accent-spirit hidden" data-lang-content="fr" data-section="core">
-                Règles de base <span class="text-rift-400 font-normal ml-2 text-lg">v 1.5</span>
-              </h2>
-            </div>
-            <span class="text-sm text-rift-500 italic relative z-10">Mis à jour le <span class="text-emerald-400 font-medium font-sans">09-10-2026</span></span>
-          </div>
-          <div class="min-h-[600px] w-full bg-rift-900/50 flex flex-col justify-center" data-lang-content="en" data-section="core">
-            <PDFViewer client:only="react" url="https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/PDFrules/CR_EN_Radiance.pdf" />
-          </div>
-          <div class="min-h-[600px] w-full bg-rift-900/50 flex flex-col justify-center hidden" data-lang-content="fr" data-section="core">
-            <PDFViewer client:only="react" url="https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/PDFrules/CR_FR_Radiance.pdf" />
-          </div>
-        </div>
+        <RulesReader
+          version={coreRulesEn.version}
+          updatedAt={coreRulesEn.updatedAt}
+          datasets={[
+            {
+              code: 'en',
+              heading: 'Core Rules',
+              pdfUrl: 'https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/PDFrules/CR_EN_Radiance.pdf',
+              pdfLabel: 'Download PDF (EN)',
+              chapters: coreRulesEn.chapters,
+            },
+            {
+              code: 'fr',
+              heading: 'Règles de base',
+              pdfUrl: 'https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/PDFrules/CR_FR_Radiance.pdf',
+              pdfLabel: 'Télécharger PDF (FR)',
+              chapters: coreRulesFr.chapters,
+            },
+          ]}
+        />
       </div>
     )}
 
     <!-- Tournament Rules Content -->
     {activeTab === 'tournoi' && (
       <div id="tournament-rules" class="rules-content">
-        <div class="bg-rift-800/50 border border-rift-700/50 rounded-2xl p-4 md:p-8 text-center text-rift-300">
-          <div class="relative flex flex-col md:flex-row items-center justify-center md:justify-between gap-2 mb-6">
-            <div class="lang-toggle flex items-center gap-1">
-              <button class="lang-btn active" data-lang="en" data-section="tournament" aria-label="English">
-                <svg width="28" height="18" viewBox="0 0 24 16" fill="none" class="rounded-sm"><rect width="24" height="16" fill="#012169"/><path d="M0 0L24 16M24 0L0 16" stroke="white" stroke-width="3"/><path d="M0 0L24 16M24 0L0 16" stroke="#C8102E" stroke-width="1.5"/><path d="M12 0V16M0 8H24" stroke="white" stroke-width="5"/><path d="M12 0V16M0 8H24" stroke="#C8102E" stroke-width="3"/></svg>
-              </button>
-              <button class="lang-btn" data-lang="fr" data-section="tournament" aria-label="Français">
-                <svg width="28" height="18" viewBox="0 0 24 16" fill="none" class="rounded-sm"><rect width="8" height="16" fill="#002395"/><rect x="8" width="8" height="16" fill="white"/><rect x="16" width="8" height="16" fill="#ED2939"/></svg>
-              </button>
-            </div>
-            <div class="md:absolute md:left-1/2 md:-translate-x-1/2 w-full md:w-auto text-center">
-              <h2 class="text-2xl font-display font-bold text-accent-spirit" data-lang-content="en" data-section="tournament">
-                Tournament Rules
-              </h2>
-              <h2 class="text-2xl font-display font-bold text-accent-spirit hidden" data-lang-content="fr" data-section="tournament">
-                Règles de tournoi
-              </h2>
-            </div>
-            <span class="text-sm text-rift-500 italic relative z-10">Mis à jour le <span class="text-emerald-400 font-medium font-sans">09-10-2026</span></span>
-          </div>
-          <div class="min-h-[600px] w-full" data-lang-content="en" data-section="tournament">
-            <PDFViewer client:only="react" url="https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/PDFrules/TR_EN_Radiance.pdf" />
-          </div>
-          <div class="min-h-[600px] w-full hidden" data-lang-content="fr" data-section="tournament">
-            <PDFViewer client:only="react" url="https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/PDFrules/TR_FR_Radiance.pdf" />
-          </div>
-        </div>
+        <RulesReader
+          version={tournamentRulesEn.version}
+          updatedAt={tournamentRulesEn.updatedAt}
+          datasets={[
+            {
+              code: 'en',
+              heading: 'Tournament Rules',
+              pdfUrl: 'https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/PDFrules/TR_EN_Radiance.pdf',
+              pdfLabel: 'Download PDF (EN)',
+              chapters: tournamentRulesEn.chapters,
+            },
+            {
+              code: 'fr',
+              heading: 'Règles de tournoi',
+              pdfUrl: 'https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/PDFrules/TR_FR_Radiance.pdf',
+              pdfLabel: 'Télécharger PDF (FR)',
+              chapters: tournamentRulesFr.chapters,
+            },
+          ]}
+        />
       </div>
     )}
 
@@ -285,42 +267,4 @@ const meta = tabMeta[activeTab];
   .tab-btn.active {
     @apply bg-accent-spirit text-white shadow-spirit;
   }
-
-  /* Language Toggle */
-  .lang-btn {
-    @apply p-1.5 rounded-lg border-2 border-transparent transition-all duration-200 opacity-50 cursor-pointer;
-  }
-  .lang-btn:hover {
-    @apply opacity-80;
-  }
-  .lang-btn.active {
-    @apply opacity-100 border-accent-spirit bg-rift-700/50;
-  }
 </style>
-
-<script>
-  document.querySelectorAll<HTMLButtonElement>('.lang-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const section = btn.dataset.section;
-      const lang = btn.dataset.lang;
-
-      // Toggle active state on buttons
-      document.querySelectorAll<HTMLButtonElement>(`.lang-btn[data-section="${section}"]`).forEach(b => {
-        b.classList.remove('active');
-      });
-      btn.classList.add('active');
-
-      // Toggle content visibility
-      document.querySelectorAll<HTMLElement>(`[data-lang-content][data-section="${section}"]`).forEach(el => {
-        if (el.dataset.langContent === lang) {
-          el.classList.remove('hidden');
-        } else {
-          el.classList.add('hidden');
-        }
-      });
-
-      // Trigger resize so PDF viewer recalculates dimensions
-      setTimeout(() => window.dispatchEvent(new Event('resize')), 150);
-    });
-  });
-</script>

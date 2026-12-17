@@ -1,10 +1,19 @@
 import { useState } from 'react';
 import PDFViewer from './PDFViewer';
 
+interface ErrataEntry {
+    id: string;
+    cardName: string;
+    group?: string;
+    newText: string;
+    oldText: string;
+}
+
 interface Article {
     id?: string;
     title: string;
     content: string; // The PDF URL is stored here
+    entries?: ErrataEntry[];
     date?: string;
     activeClass?: string;
     textClass?: string;
@@ -16,9 +25,47 @@ interface Article {
     visualTags?: string[];
 }
 
+function highlightText(text: string, terms: string[]) {
+    if (terms.length === 0) return text;
+    const pattern = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const parts = text.split(new RegExp(`(${pattern})`, 'gi'));
+    if (parts.length <= 1) return text;
+    return parts.map((part, idx) =>
+        idx % 2 === 1 ? (
+            <mark key={idx} className="bg-accent-spirit/30 text-rift-50 rounded px-0.5 font-medium">
+                {part}
+            </mark>
+        ) : (
+            part
+        )
+    );
+}
+
 export default function ErrataViewer({ articles }: { articles: Article[] }) {
     const [selectedArticle, setSelectedArticle] = useState<Article | null>(articles.length > 0 ? articles[0] : null);
     const [isPopupOpen, setIsPopupOpen] = useState(false);
+    const [search, setSearch] = useState('');
+    const [copiedId, setCopiedId] = useState<string | null>(null);
+
+    const entries = selectedArticle?.entries || [];
+    const terms = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const filteredEntries = terms.length > 0
+        ? entries.filter((e) => {
+              const haystack = `${e.cardName} ${e.newText} ${e.oldText} ${e.group || ''}`.toLowerCase();
+              return terms.every((term) => haystack.includes(term));
+          })
+        : entries;
+
+    const handleCopy = async (id: string) => {
+        const url = `${window.location.origin}${window.location.pathname}#${id}`;
+        try {
+            await navigator.clipboard.writeText(url);
+            setCopiedId(id);
+            setTimeout(() => setCopiedId(null), 1400);
+        } catch {
+            // ignore clipboard errors
+        }
+    };
 
     if (!articles || articles.length === 0) {
         return (
@@ -81,23 +128,121 @@ export default function ErrataViewer({ articles }: { articles: Article[] }) {
                         {selectedArticle?.title}
                     </h2>
 
-                    {/* Right side: Update Date */}
-                    <div className="flex-1 flex justify-end z-10">
+                    {/* Right side: Update Date + PDF Download */}
+                    <div className="flex-1 flex flex-wrap items-center justify-end gap-3 z-10">
                         {selectedArticle?.date && (
                             <span className="text-sm text-rift-500 italic flex items-center gap-1">Mis à jour le <span className="text-emerald-400 font-medium font-sans">{selectedArticle.date}</span></span>
+                        )}
+                        {selectedArticle?.content && (
+                            <a
+                                href={selectedArticle.content}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rift-800/80 hover:bg-rift-700/80 border border-rift-700/60 text-xs font-semibold text-rift-200 transition-colors"
+                            >
+                                <svg className="w-3.5 h-3.5 text-accent-spirit" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                PDF
+                            </a>
                         )}
                     </div>
                 </div>
 
-                <div className="min-h-[800px] w-full bg-rift-900/50 flex flex-col justify-center rounded-xl overflow-hidden shadow-inner">
-                    {selectedArticle?.content ? (
-                        <PDFViewer url={selectedArticle.content} />
-                    ) : (
-                        <div className="flex items-center justify-center h-64 text-rift-500">
-                            Document non disponible
+                {entries.length > 0 ? (
+                    <div className="space-y-5 text-left">
+                        {/* Search bar */}
+                        <div className="relative">
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Rechercher une carte ou un texte (ex: Elnuk, Falling Star, Hidden...)"
+                                className="w-full pl-10 pr-24 py-2.5 rounded-xl bg-rift-900/90 border border-rift-700/60 text-rift-100 placeholder-rift-500 focus:border-accent-spirit focus:ring-1 focus:ring-accent-spirit outline-none text-sm"
+                            />
+                            <svg className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-rift-500 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-rift-400">
+                                {filteredEntries.length} carte{filteredEntries.length > 1 ? 's' : ''}
+                            </span>
                         </div>
-                    )}
-                </div>
+
+                        {filteredEntries.length === 0 ? (
+                            <div className="text-center py-12 text-rift-400 text-sm">
+                                Aucune carte trouvée pour « {search} ».
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 gap-4">
+                                {filteredEntries.map((entry) => (
+                                    <div
+                                        key={entry.id}
+                                        id={entry.id}
+                                        className="group scroll-mt-24 rounded-xl bg-rift-900/70 border border-rift-700/50 p-4 sm:p-5 hover:border-rift-600/80 transition-colors"
+                                    >
+                                        <div className="flex items-start justify-between gap-3 mb-3">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <h3 className="text-base sm:text-lg font-display font-bold text-rift-50">
+                                                    {highlightText(entry.cardName, terms)}
+                                                </h3>
+                                                {entry.group && (
+                                                    <span className="px-2 py-0.5 rounded-md bg-rift-800 border border-rift-700/60 text-[11px] font-medium text-rift-300">
+                                                        {entry.group}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleCopy(entry.id)}
+                                                title="Copier le lien vers cet errata"
+                                                className="shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium text-rift-400 hover:text-accent-spirit hover:bg-rift-800 transition-colors flex items-center gap-1.5"
+                                            >
+                                                {copiedId === entry.id ? (
+                                                    <span className="text-emerald-400">Copié !</span>
+                                                ) : (
+                                                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                                    </svg>
+                                                )}
+                                            </button>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                            <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 p-3">
+                                                <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">
+                                                    New Text
+                                                </span>
+                                                <p className="text-xs sm:text-sm text-rift-100 whitespace-pre-line leading-relaxed">
+                                                    {highlightText(entry.newText, terms)}
+                                                </p>
+                                            </div>
+                                            {entry.oldText && (
+                                                <div className="rounded-lg bg-rose-500/10 border border-rose-500/20 p-3">
+                                                    <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-rose-400 mb-1.5">
+                                                        Old Text
+                                                    </span>
+                                                    <p className="text-xs sm:text-sm text-rift-300 whitespace-pre-line leading-relaxed">
+                                                        {highlightText(entry.oldText, terms)}
+                                                    </p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    <div className="min-h-[800px] w-full bg-rift-900/50 flex flex-col justify-center rounded-xl overflow-hidden shadow-inner">
+                        {selectedArticle?.content ? (
+                            <PDFViewer url={selectedArticle.content} />
+                        ) : (
+                            <div className="flex items-center justify-center h-64 text-rift-500">
+                                Document non disponible
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* Visual Popup Modal */}
