@@ -248,7 +248,7 @@ if (successParam === 'created') successMsg = 'Article créé avec succès ! Cont
           </div>
 
           <MarkdownEditor
-            label="Contenu (Markdown)"
+            label="Contenu de l'article"
             name="content"
             id="content"
             value={article.content}
@@ -306,13 +306,22 @@ if (successParam === 'created') successMsg = 'Article créé avec succès ! Cont
                 <button type="button" id="preview-zoom-reset" class="ml-1 text-[10px] text-rift-400 hover:text-rift-100 px-1.5 py-0.5 rounded hover:bg-rift-800 transition-colors border border-rift-800" title="Réinitialiser à 100%">100%</button>
               </div>
             </div>
-            <div class="flex gap-1">
-              <div class="w-1.5 h-1.5 rounded-full bg-red-500/30"></div>
-              <div class="w-1.5 h-1.5 rounded-full bg-amber-500/30"></div>
-              <div class="w-1.5 h-1.5 rounded-full bg-green-500/30"></div>
+            <div class="flex items-center gap-3">
+              <button
+                type="button"
+                onclick="const b=document.getElementById('live-preview-body');const h=b.classList.toggle('hidden');this.textContent=h?'Afficher l\'aperçu':'Replier';"
+                class="text-[11px] font-semibold text-rift-400 hover:text-accent-spirit px-2 py-0.5 rounded border border-rift-700/60 hover:border-accent-spirit/40 transition-colors"
+              >
+                Replier
+              </button>
+              <div class="flex gap-1">
+                <div class="w-1.5 h-1.5 rounded-full bg-red-500/30"></div>
+                <div class="w-1.5 h-1.5 rounded-full bg-amber-500/30"></div>
+                <div class="w-1.5 h-1.5 rounded-full bg-green-500/30"></div>
+              </div>
             </div>
           </div>
-          <div class="px-4 sm:px-8 py-10 min-h-[600px] max-h-[calc(100vh-120px)] overflow-y-auto scrollbar-thin scrollbar-thumb-rift-800 scrollbar-track-transparent">
+          <div id="live-preview-body" class="px-4 sm:px-8 py-10 min-h-[600px] max-h-[calc(100vh-120px)] overflow-y-auto scrollbar-thin scrollbar-thumb-rift-800 scrollbar-track-transparent">
              
              <!-- Centered max-w-4xl container matching the actual published article with zoom -->
              <div id="preview-zoom-container" class="max-w-4xl mx-auto w-full origin-top" style="zoom: 0.85;">
