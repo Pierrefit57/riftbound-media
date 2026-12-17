@@ -230,7 +230,7 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
                           <a
                             href={`#rule-${rule.id}`}
                             data-copy-rule={`rule-${rule.id}`}
-                            title={`Copy link to rule ${rule.id}`}
+                            title={ds.code === 'en' ? `Copy rule ${rule.id}` : `Copier la règle ${rule.id}`}
                             class:list={[
                               'shrink-0 font-bold tabular-nums text-accent-spirit/90 hover:text-accent-forge select-all w-fit',
                               isSectionTitle ? 'font-display text-base sm:text-lg' : 'font-sans text-xs sm:text-sm',
@@ -273,8 +273,8 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
                         <button
                           type="button"
                           data-copy-rule={`rule-${rule.id}`}
-                          title={`Copy link to rule ${rule.id}`}
-                          aria-label={`Copy link to rule ${rule.id}`}
+                          title={ds.code === 'en' ? `Copy rule ${rule.id}` : `Copier la règle ${rule.id}`}
+                          aria-label={ds.code === 'en' ? `Copy rule ${rule.id}` : `Copier la règle ${rule.id}`}
                           class="shrink-0 self-start mt-0.5 p-1.5 rounded-lg text-rift-400 hover:text-accent-spirit hover:bg-rift-700/60 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-all"
                         >
                           <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -300,7 +300,7 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
 
 <!-- Copy toast -->
 <div id="copy-toast" class="fixed bottom-20 right-6 z-[95] px-4 py-2 rounded-xl bg-accent-spirit text-rift-950 font-semibold text-xs shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
-  Link copied!
+  Rule copied!
 </div>
 
 <!-- Back to top button -->
@@ -420,7 +420,7 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
           : 'Rechercher une règle (ex: 103.2, légende, chaîne, bouclier...)';
     }
     if (copyToast) {
-      copyToast.textContent = lang === 'en' ? 'Link copied!' : 'Lien copié !';
+      copyToast.textContent = lang === 'en' ? 'Rule copied!' : 'Règle copiée !';
     }
 
     filterRules(searchInput?.value || '');
@@ -545,10 +545,20 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
 
   document.querySelectorAll<HTMLElement>('[data-copy-rule]').forEach((el) => {
     el.addEventListener('click', async () => {
-      const ruleHash = el.dataset.copyRule;
-      const url = `${window.location.origin}${window.location.pathname}#${ruleHash}`;
+      const row = el.closest<HTMLElement>('[data-rule-item]');
+      const ruleId = (el.dataset.copyRule || '').replace(/^rule-/, '');
+      const textParts = row
+        ? Array.from(row.querySelectorAll<HTMLElement>('[data-highlight-target]'))
+            .map((p) => (p.textContent || '').replace(/\s+/g, ' ').trim())
+            .filter(Boolean)
+        : [];
+      const textToCopy =
+        textParts.length > 0
+          ? `${ruleId}. ${textParts[0]}${textParts.length > 1 ? '\n' + textParts.slice(1).join('\n') : ''}`
+          : '';
+      if (!textToCopy) return;
       try {
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(textToCopy);
         if (copyToast) {
           copyToast.classList.remove('opacity-0');
           setTimeout(() => copyToast.classList.add('opacity-0'), 1400);
