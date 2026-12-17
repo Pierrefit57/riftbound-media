@@ -366,6 +366,11 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
   function scrollToRuleFromHash() {
     const hash = window.location.hash.replace(/^#/, '');
     if (!hash) return;
+    if (hash.startsWith('fr-') && currentLang !== 'fr') {
+      setLanguage('fr');
+    } else if (hash.startsWith('en-') && currentLang !== 'en') {
+      setLanguage('en');
+    }
     const direct = document.getElementById(hash);
     if (direct) {
       direct.scrollIntoView({ behavior: 'smooth', block: 'start' });
