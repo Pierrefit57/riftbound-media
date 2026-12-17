@@ -28,6 +28,7 @@ const ruleChapters = (coreRulesFr.chapters || []).slice(0, 4);
 
 // Next 3 upcoming calendar events
 const todayParisYMD = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+const showSnow = todayParisYMD < '2027-01-01';
 const { data: rawUpcoming } = await supabase
   .from('calendar_events')
   .select('id, title, start_date, end_date, location, country, image_url, image_position')
@@ -345,5 +346,132 @@ const upcomingEvents = (rawUpcoming || []).map((e) => ({
       </div>
     </div>
   </section>
+
+  {showSnow && (
+    <>
+      <!-- Ambient Snow Effect (front page only, auto-disables on 2027-01-01 Europe/Paris) -->
+      <canvas
+        id="home-snow-canvas"
+        aria-hidden="true"
+        class="fixed inset-0 w-full h-full pointer-events-none z-30"
+      ></canvas>
+
+      <script>
+        (() => {
+          const canvas = document.getElementById('home-snow-canvas') as HTMLCanvasElement | null;
+          if (!canvas) return;
+          const parisDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+          if (parisDate >= '2027-01-01' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            canvas.remove();
+            return;
+          }
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      interface Flake {
+        x: number;
+        y: number;
+        r: number;
+        vy: number;
+        vx: number;
+        swayAmp: number;
+        swayFreq: number;
+        phase: number;
+        alpha: number;
+        tint: string;
+      }
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let flakes: Flake[] = [];
+      let rafId = 0;
+      let lastTime = performance.now();
+
+      const TINTS = ['255, 255, 255', '214, 228, 255', '186, 206, 255'];
+
+      const createFlake = (randomY: boolean): Flake => {
+        const depth = Math.random(); // 0 = far/small/slow, 1 = near/larger/faster
+        return {
+          x: Math.random() * width,
+          y: randomY ? Math.random() * height : -10 - Math.random() * 40,
+          r: 0.9 + depth * 2.1,
+          vy: 18 + depth * 36,
+          vx: -6 + Math.random() * 12,
+          swayAmp: 8 + depth * 18,
+          swayFreq: 0.4 + Math.random() * 0.8,
+          phase: Math.random() * Math.PI * 2,
+          alpha: 0.22 + depth * 0.48,
+          tint: TINTS[Math.floor(Math.random() * TINTS.length)],
+        };
+      };
+
+      const resize = () => {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const targetCount = Math.min(110, Math.max(45, Math.floor((width * height) / 16000)));
+        if (flakes.length === 0) {
+          flakes = Array.from({ length: targetCount }, () => createFlake(true));
+        } else if (flakes.length < targetCount) {
+          while (flakes.length < targetCount) flakes.push(createFlake(true));
+        } else if (flakes.length > targetCount) {
+          flakes.length = targetCount;
+        }
+      };
+
+      const tick = (now: number) => {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const t = now / 1000;
+
+        ctx.clearRect(0, 0, width, height);
+
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          f.y += f.vy * dt;
+          f.x += (f.vx + Math.sin(t * f.swayFreq + f.phase) * f.swayAmp) * dt;
+
+          if (f.y - f.r > height) {
+            flakes[i] = createFlake(false);
+            continue;
+          }
+          if (f.x < -12) f.x = width + 12;
+          else if (f.x > width + 12) f.x = -12;
+
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${f.tint}, ${f.alpha})`;
+          ctx.fill();
+        }
+
+        rafId = requestAnimationFrame(tick);
+      };
+
+      const onVisibilityChange = () => {
+        if (document.hidden) {
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        } else if (!rafId) {
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(tick);
+        }
+      };
+
+      resize();
+      window.addEventListener('resize', resize, { passive: true });
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      rafId = requestAnimationFrame(tick);
+    })();
+  </script>
+    </>
+  )}
 
 </MainLayout>
