@@ -32,7 +32,10 @@ const regularNews = (allNews?.filter((n) => !featuredNews.some(f => f.slug === n
   .sort((a, b) => new Date(b.published_at || b.created_at).getTime() - new Date(a.published_at || a.created_at).getTime());
 ---
 
-<MainLayout title="Actualités">
+<MainLayout 
+  title="Actualités"
+  description="Toutes les actualités francophones Riftbound TCG : annonces officielles Riot, patchs, tournois, interviews et nouveautés des extensions."
+>
 
   <div class="relative pt-16 pb-24 overflow-hidden">
     <!-- Radiance Shading Background -->
@@ -251,6 +254,13 @@ const regularNews = (allNews?.filter((n) => !featuredNews.some(f => f.slug === n
         searchInput.blur();
       }
     });
+
+    // Initialiser la recherche si ?search= est présent dans l'URL (SearchAction SEO)
+    const initialSearch = new URLSearchParams(window.location.search).get('search');
+    if (initialSearch && searchInput) {
+      searchInput.value = initialSearch;
+      performSearch(initialSearch);
+    }
 
     // === Scroll Reveal via IntersectionObserver ===
     const revealObserver = new IntersectionObserver((entries) => {

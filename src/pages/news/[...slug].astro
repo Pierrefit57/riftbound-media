@@ -57,7 +57,8 @@ if (numMatch) {
 }
 
 if (!article) {
-  return Astro.redirect('/news');
+  Astro.response.status = 404;
+  return Astro.rewrite('/404');
 }
 
 // Manually fetch author profile
@@ -139,6 +140,7 @@ const isEditor = currentProfile && ['admin', 'editor'].includes(currentProfile.r
 const seoDescription = article.summary || rawContent.slice(0, 160).replace(/[#*`]/g, '').trim() + '...';
 const pageUrl = new URL(Astro.url.pathname, Astro.site);
 const publishDate = article.published_at || article.created_at;
+const cleanCoverImage = article.image_url ? proxyUrl(article.image_url.split('#')[0]) : undefined;
 
 // JSON-LD Structured Data
 const jsonLd = {
@@ -146,7 +148,7 @@ const jsonLd = {
   "@type": "NewsArticle",
   "headline": article.title,
   "description": seoDescription,
-  "image": [article.image_url ? proxyUrl(article.image_url) : undefined].filter(Boolean),
+  "image": [cleanCoverImage].filter(Boolean),
   "datePublished": publishDate,
   "dateModified": article.updated_at || publishDate,
   "author": [{
@@ -196,7 +198,7 @@ function getTagStyle(tag: string): string {
 <MainLayout 
   title={article.title} 
   description={seoDescription}
-  image={proxyUrl(article.image_url)}
+  image={cleanCoverImage}
   type="article"
   petalMode="sides"
 >

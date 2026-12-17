@@ -17,12 +17,15 @@ export const GET: APIRoute = async () => {
   const today = new Date().toISOString().split('T')[0];
 
   const staticPages = [
-    { url: '/',          priority: '1.0', changefreq: 'daily',   lastmod: today },
-    { url: '/news',      priority: '0.9', changefreq: 'daily',   lastmod: today },
-    { url: '/rules',     priority: '0.7', changefreq: 'weekly',  lastmod: today },
-    { url: '/calendar',  priority: '0.8', changefreq: 'daily',   lastmod: today },
-    { url: '/partners',  priority: '0.4', changefreq: 'monthly', lastmod: today },
-    { url: '/contact',   priority: '0.3', changefreq: 'monthly', lastmod: today },
+    { url: '/',                priority: '1.0', changefreq: 'daily',   lastmod: today },
+    { url: '/news',            priority: '0.9', changefreq: 'daily',   lastmod: today },
+    { url: '/rules/base',      priority: '0.8', changefreq: 'weekly',  lastmod: today },
+    { url: '/rules/tournoi',   priority: '0.7', changefreq: 'weekly',  lastmod: today },
+    { url: '/rules/errata',    priority: '0.8', changefreq: 'weekly',  lastmod: today },
+    { url: '/calendar',        priority: '0.8', changefreq: 'daily',   lastmod: today },
+    { url: '/partners',        priority: '0.4', changefreq: 'monthly', lastmod: today },
+    { url: '/contact',         priority: '0.3', changefreq: 'monthly', lastmod: today },
+    { url: '/mentions-legales', priority: '0.2', changefreq: 'yearly', lastmod: today },
   ];
 
   const staticEntries = staticPages.map(p => `  <url>

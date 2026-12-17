@@ -139,19 +139,21 @@ const meta = tabMeta[activeTab];
 ---
 
 <MainLayout title={meta.title} description={meta.description} petalMode="sides">
-  <!-- JSON-LD FAQ Schema for Errata -->
-  <script type="application/ld+json" is:inline set:html={JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": errataArticles.map(errata => ({
-      "@type": "Question",
-      "name": `Quels sont les derniers erratas pour ${errata.title} ?`,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": `${errata.visualSummary}. Retrouvez les détails sur ${errata.visualLink}`
-      }
-    }))
-  })} />
+  {activeTab === 'errata' && (
+    <!-- JSON-LD FAQ Schema for Errata -->
+    <script type="application/ld+json" is:inline set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": errataArticles.map(errata => ({
+        "@type": "Question",
+        "name": `Quels sont les derniers erratas pour ${errata.title} ?`,
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": `${errata.visualSummary}. Retrouvez les détails sur ${new URL(errata.visualLink, Astro.site).href}`
+        }
+      }))
+    })} />
+  )}
 
   <div class="relative pt-16 pb-24 overflow-hidden">
     <!-- Radiance Shading Background -->

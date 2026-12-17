@@ -5,7 +5,6 @@ import MainLayout from '../layouts/MainLayout.astro';
 import NewsCard from '../components/NewsCard.astro';
 import { proxyUrl } from '../lib/proxy';
 import { supabase } from '../lib/supabase';
-import { getCollection } from 'astro:content';
 
 // Cache navigateur uniquement (pas de cache CDN public pour éviter les conflits de session)
 Astro.response.headers.set('Cache-Control', 'private, max-age=60');
@@ -33,21 +32,13 @@ const { data: tournamentNews } = await supabase
 
 const realTournaments = tournamentNews || [];
 
-// Mock items to ensure 3 real-looking slots (copies of the interview style)
-// Mock items removed as per user request
-const mockTournaments = [];
-
 const tournaments = realTournaments
   .sort((a, b) => new Date(b.published_at || b.created_at).getTime() - new Date(a.published_at || a.created_at).getTime())
   .slice(0, 3);
-
-// Règles depuis Content Collections (statique)
-const allRules = await getCollection('rules');
-const sortedRules = allRules.sort((a, b) => a.data.order - b.data.order);
 ---
 
 <MainLayout 
-  title="Riftbound TCG | Accueil - Portail Francophone"
+  title="Riftbound TCG — Accueil, Actualités & Tournois"
   description="Découvrez Riftbound Media, le portail n°1 de la communauté francophone Riftbound TCG. Actualités, tournois, guides de deck et calendrier complet des événements."
 >
 
@@ -80,7 +71,7 @@ const sortedRules = allRules.sort((a, b) => a.data.order - b.data.order);
       <!-- VERSION "RADIANCE" (active) -->
       <div class="flex items-center justify-center gap-4 mb-6 animate-fade-in">
         <div class="h-px w-12 sm:w-24 bg-gradient-to-r from-transparent to-[#7c8ce4]/60"></div>
-        <img src="/radiance-logo.png" alt="Radiance" class="h-8 sm:h-9 object-contain opacity-90 drop-shadow-md" onerror="this.style.display='none'; document.getElementById('radiance-text-fallback')?.classList.remove('hidden')" />
+        <img src="/radiance-logo.webp" alt="Radiance" width="512" height="144" decoding="async" class="h-8 sm:h-9 w-auto object-contain opacity-90 drop-shadow-md" onerror="this.style.display='none'; document.getElementById('radiance-text-fallback')?.classList.remove('hidden')" />
         <span id="radiance-text-fallback" class="hidden text-[#7c8ce4] text-xs font-display tracking-[0.3em] uppercase font-semibold">Radiance</span>
         <div class="h-px w-12 sm:w-24 bg-gradient-to-l from-transparent to-[#7c8ce4]/60"></div>
       </div>
@@ -89,7 +80,7 @@ const sortedRules = allRules.sort((a, b) => a.data.order - b.data.order);
         <!-- Logo v1 (original) — à réactiver si besoin -->
         <!-- <img src="/riftbound-logo.png?v=3" alt="Riftbound Media" class="w-[22rem] sm:w-[30rem] md:w-[39rem] h-auto drop-shadow-lg" style="margin-top: -5rem; margin-bottom: -6rem;" /> -->
         <!-- Logo v2 (test) -->
-        <img src="/riftbound-logo-v2.png" alt="Riftbound Media" class="w-[18rem] sm:w-[26rem] md:w-[35rem] h-auto drop-shadow-lg" />
+        <img src="/riftbound-logo-v2.png" alt="Riftbound Media" width="2500" height="300" fetchpriority="high" class="w-[18rem] sm:w-[26rem] md:w-[35rem] h-auto drop-shadow-lg" />
         <span class="sr-only">Riftbound Media — Portail Francophone Riftbound TCG</span>
       </h1>
 
@@ -165,7 +156,6 @@ const sortedRules = allRules.sort((a, b) => a.data.order - b.data.order);
         />
       ))}
     </div>
-    </div>
   </section>
   )}
 
@@ -198,23 +188,3 @@ const sortedRules = allRules.sort((a, b) => a.data.order - b.data.order);
   </section>
 
 </MainLayout>
-
-<script>
-  // Simple Parallax Effect
-  const heroSection = document.querySelector('section.relative');
-  const bgElement = heroSection?.querySelector('.bg-spirit-radial') as HTMLElement;
-
-  if (heroSection) {
-    window.addEventListener('scroll', () => {
-      const scrolled = window.scrollY;
-      
-      // Optimize: stop calculating if out of view
-      if (scrolled > 800) return;
-
-      // Background moves slower (depth)
-      if (bgElement) {
-        bgElement.style.transform = `translateY(${scrolled * 0.4}px)`;
-      }
-    });
-  }
-</script>

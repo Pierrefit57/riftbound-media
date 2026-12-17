@@ -1,0 +1,25 @@
+---
+export const prerender = false;
+
+import MainLayout from '../layouts/MainLayout.astro';
+
+Astro.response.status = 404;
+---
+
+<MainLayout title="Page introuvable" noindex={true}>
+  <div class="max-w-2xl mx-auto px-4 sm:px-6 py-24 text-center">
+    <p class="text-accent-spirit text-xs font-display tracking-[0.25em] uppercase mb-3">Erreur 404</p>
+    <h1 class="text-3xl md:text-4xl font-display font-bold text-rift-100 mb-4">Page introuvable</h1>
+    <p class="text-rift-300 mb-8 leading-relaxed">
+      La page ou l'article que vous recherchez n'existe pas ou n'est plus disponible.
+    </p>
+    <div class="flex flex-wrap justify-center gap-4">
+      <a href="/" class="px-6 py-2.5 rounded-xl bg-accent-spirit text-rift-950 font-bold text-sm hover:bg-accent-spirit/90 transition-all">
+        Retour à l'accueil
+      </a>
+      <a href="/news" class="px-6 py-2.5 rounded-xl border border-rift-700 text-rift-200 hover:border-accent-spirit/50 hover:text-accent-spirit text-sm font-medium transition-all">
+        Voir les actualités
+      </a>
+    </div>
+  </div>
+</MainLayout>

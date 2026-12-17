@@ -22,7 +22,10 @@ const calendarEvents = (events || []).map(e => ({
 const user = Astro.locals.user;
 ---
 
-<MainLayout title="Calendrier">
+<MainLayout
+  title="Calendrier"
+  description="Calendrier des tournois, sorties d'extensions et événements officiels et communautaires Riftbound TCG en France et à l'international."
+>
   <div class="relative pt-16 pb-24 overflow-hidden">
     <!-- Radiance Shading Background -->
     <div class="absolute inset-x-0 top-0 h-[500px] pointer-events-none z-0" style="background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124,140,228,0.30), transparent);"></div>
