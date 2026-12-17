@@ -345,6 +345,8 @@ if (successParam === 'created') successMsg = 'Article créé avec succès ! Cont
   </div>
 
   <script>
+    import { uploadArticleImage } from '../../../lib/uploadImage';
+
     // Unique key for this article to avoid conflicts with others or "new"
     const articleId = window.location.pathname.split('/').pop();
     const DRAFT_KEY = `article_draft_${articleId}`;
@@ -538,7 +540,10 @@ if (successParam === 'created') successMsg = 'Article créé avec succès ! Cont
 
     fileInput.addEventListener('change', () => {
       const file = fileInput.files?.[0];
-      if (file) uploadImage(file);
+      if (file) {
+        uploadImage(file);
+        fileInput.value = '';
+      }
     });
 
     removeBtn.addEventListener('click', (e) => {
@@ -556,54 +561,22 @@ if (successParam === 'created') successMsg = 'Article créé avec succès ! Cont
       }
     });
 
-    async function uploadImageAndGetUrl(file: File): Promise<string | null> {
-      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-      if (!allowedTypes.includes(file.type)) {
-        alert('Format non supporté. Utilisez JPG, PNG, WebP ou GIF.');
-        return null;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        alert('Image trop lourde (max 5 Mo).');
-        return null;
-      }
-
-      try {
-        const formData = new FormData();
-        formData.append('image', file);
-
-        const res = await fetch('/api/upload-image', {
-          method: 'POST',
-          body: formData,
-        });
-
-        const data = await res.json();
-
-        if (!res.ok) {
-          alert(data.error || 'Erreur lors de l\'upload');
-          return null;
-        }
-        return data.url;
-      } catch (err) {
-        alert('Erreur réseau lors de l\'upload');
-        return null;
-      }
-    }
-
     async function uploadImage(file: File) {
       uploadPrompt.classList.add('hidden');
       previewContainer.classList.add('hidden');
       uploadLoading.classList.remove('hidden');
 
-      const url = await uploadImageAndGetUrl(file);
+      const { url, error } = await uploadArticleImage(file);
+
+      uploadLoading.classList.add('hidden');
 
       if (url) {
         // default position 50
         updateImagePreviews(`${url}#pos=50`);
-        uploadLoading.classList.add('hidden');
         saveDraft(); // Save URL to draft
       } else {
-        uploadLoading.classList.add('hidden');
-        uploadPrompt.classList.remove('hidden');
+        alert(error || "Erreur lors de l'upload");
+        updateImagePreviews(imageUrlInput.value);
       }
     }
 
