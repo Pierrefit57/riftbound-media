@@ -190,7 +190,7 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
     </aside>
 
     <!-- Main Rules Content -->
-    <div id="rules-content" class="space-y-10 min-w-0">
+    <div id="rules-content" class="min-w-0">
       {datasets.map((ds) => (
         <div data-lang-block={ds.code} data-lang-container={ds.code} class:list={['space-y-10', ds.code === 'fr' ? 'hidden' : '']}>
           {ds.chapters.map((ch) => (
