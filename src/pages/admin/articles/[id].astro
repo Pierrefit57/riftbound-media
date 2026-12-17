@@ -309,7 +309,7 @@ if (successParam === 'created') successMsg = 'Article créé avec succès ! Cont
             <div class="flex items-center gap-3">
               <button
                 type="button"
-                onclick="const b=document.getElementById('live-preview-body');const h=b.classList.toggle('hidden');this.textContent=h?'Afficher l\'aperçu':'Replier';"
+                id="toggle-preview-btn"
                 class="text-[11px] font-semibold text-rift-400 hover:text-accent-spirit px-2 py-0.5 rounded border border-rift-700/60 hover:border-accent-spirit/40 transition-colors"
               >
                 Replier
@@ -664,5 +664,14 @@ if (successParam === 'created') successMsg = 'Article créé avec succès ! Cont
 
     // Initialize with default 85% or saved zoom
     applyZoom(currentZoom);
+
+    // Collapsible Live Preview
+    const togglePreviewBtn = document.getElementById('toggle-preview-btn');
+    const livePreviewBody = document.getElementById('live-preview-body');
+    togglePreviewBtn?.addEventListener('click', () => {
+      if (!livePreviewBody) return;
+      const isHidden = livePreviewBody.classList.toggle('hidden');
+      togglePreviewBtn.textContent = isHidden ? "Afficher l'aperçu" : 'Replier';
+    });
   </script>
 </AdminLayout>
