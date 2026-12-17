@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import PDFViewer from './PDFViewer';
 
 interface ErrataEntry {
@@ -7,12 +8,13 @@ interface ErrataEntry {
     group?: string;
     newText: string;
     oldText: string;
+    image?: string;
 }
 
 interface Article {
     id?: string;
     title: string;
-    content: string; // The PDF URL is stored here
+    content: string; // PDF URL
     entries?: ErrataEntry[];
     date?: string;
     activeClass?: string;
@@ -25,14 +27,87 @@ interface Article {
     visualTags?: string[];
 }
 
-function highlightText(text: string, terms: string[]) {
+interface FlatErrataEntry extends ErrataEntry {
+    setTitle: string;
+    setShort: string;
+    setTextClass: string;
+    setBadgeClass: string;
+}
+
+type DiffToken = { text: string; type: 'same' | 'added' | 'removed' };
+
+/**
+ * Computes a word-level diff between oldText and newText using LCS.
+ */
+function computeWordDiff(oldText: string, newText: string): { oldTokens: DiffToken[]; newTokens: DiffToken[] } {
+    if (!oldText || !newText) {
+        return {
+            oldTokens: oldText ? [{ text: oldText, type: 'removed' }] : [],
+            newTokens: newText ? [{ text: newText, type: 'added' }] : [],
+        };
+    }
+
+    const tokenize = (s: string) => s.split(/(\s+)/).filter((t) => t.length > 0);
+    const a = tokenize(oldText);
+    const b = tokenize(newText);
+
+    // Fallback if very long to keep render instant
+    if (a.length * b.length > 18000) {
+        return {
+            oldTokens: [{ text: oldText, type: 'same' }],
+            newTokens: [{ text: newText, type: 'same' }],
+        };
+    }
+
+    const m = a.length;
+    const n = b.length;
+    const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+
+    for (let i = m - 1; i >= 0; i--) {
+        for (let j = n - 1; j >= 0; j--) {
+            dp[i][j] = a[i] === b[j] ? 1 + dp[i + 1][j + 1] : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+    }
+
+    const oldTokens: DiffToken[] = [];
+    const newTokens: DiffToken[] = [];
+    let i = 0;
+    let j = 0;
+
+    while (i < m && j < n) {
+        if (a[i] === b[j]) {
+            oldTokens.push({ text: a[i], type: 'same' });
+            newTokens.push({ text: b[j], type: 'same' });
+            i++;
+            j++;
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            oldTokens.push({ text: a[i], type: /^\s+$/.test(a[i]) ? 'same' : 'removed' });
+            i++;
+        } else {
+            newTokens.push({ text: b[j], type: /^\s+$/.test(b[j]) ? 'same' : 'added' });
+            j++;
+        }
+    }
+    while (i < m) {
+        oldTokens.push({ text: a[i], type: /^\s+$/.test(a[i]) ? 'same' : 'removed' });
+        i++;
+    }
+    while (j < n) {
+        newTokens.push({ text: b[j], type: /^\s+$/.test(b[j]) ? 'same' : 'added' });
+        j++;
+    }
+
+    return { oldTokens, newTokens };
+}
+
+function highlightQuery(text: string, terms: string[]) {
     if (terms.length === 0) return text;
     const pattern = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
     const parts = text.split(new RegExp(`(${pattern})`, 'gi'));
     if (parts.length <= 1) return text;
     return parts.map((part, idx) =>
         idx % 2 === 1 ? (
-            <mark key={idx} className="bg-accent-spirit/30 text-rift-50 rounded px-0.5 font-medium">
+            <mark key={idx} className="bg-accent-spirit/35 text-rift-50 rounded px-0.5 font-medium">
                 {part}
             </mark>
         ) : (
@@ -41,20 +116,125 @@ function highlightText(text: string, terms: string[]) {
     );
 }
 
+function renderDiffTokens(tokens: DiffToken[], mode: 'added' | 'removed', searchTerms: string[]) {
+    return tokens.map((tok, idx) => {
+        if (tok.type === 'added' && mode === 'added') {
+            return (
+                <span key={idx} className="bg-emerald-500/25 text-emerald-200 rounded px-1 py-0.5 font-medium">
+                    {highlightQuery(tok.text, searchTerms)}
+                </span>
+            );
+        }
+        if (tok.type === 'removed' && mode === 'removed') {
+            return (
+                <span key={idx} className="bg-rose-500/25 text-rose-200 rounded px-1 py-0.5 font-medium">
+                    {highlightQuery(tok.text, searchTerms)}
+                </span>
+            );
+        }
+        return <span key={idx}>{highlightQuery(tok.text, searchTerms)}</span>;
+    });
+}
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+const SET_ORDER = ['Origins', 'Spiritforged', 'Unleashed', 'Vendetta', 'Radiance'];
+
+const SET_BADGE_MAP: Record<string, string> = {
+    Radiance: 'bg-[#7c8ce4]/15 text-[#9aa8f5] border-[#7c8ce4]/30',
+    Vendetta: 'bg-[#a01c40]/15 text-[#f07596] border-[#a01c40]/30',
+    Unleashed: 'bg-[#722d6c]/20 text-[#d882d0] border-[#722d6c]/35',
+    Spiritforged: 'bg-[#A5A9B4]/15 text-[#c5c9d3] border-[#A5A9B4]/30',
+    Origins: 'bg-[#C5A059]/15 text-[#dfc080] border-[#C5A059]/30',
+};
+
 export default function ErrataViewer({ articles }: { articles: Article[] }) {
-    const [selectedArticle, setSelectedArticle] = useState<Article | null>(articles.length > 0 ? articles[0] : null);
-    const [isPopupOpen, setIsPopupOpen] = useState(false);
+    const [popupArticle, setPopupArticle] = useState<Article | null>(null);
+    const [selectedSet, setSelectedSet] = useState<string>('all');
     const [search, setSearch] = useState('');
     const [copiedId, setCopiedId] = useState<string | null>(null);
+    const [showBackToTop, setShowBackToTop] = useState(false);
+    const [mounted, setMounted] = useState(false);
 
-    const entries = selectedArticle?.entries || [];
+    useEffect(() => {
+        setMounted(true);
+        const onScroll = () => setShowBackToTop(window.scrollY > 300);
+        window.addEventListener('scroll', onScroll, { passive: true });
+        return () => window.removeEventListener('scroll', onScroll);
+    }, []);
+
+    // Flatten and sort all errata entries alphabetically (A -> Z)
+    const allEntries = useMemo<FlatErrataEntry[]>(() => {
+        const list: FlatErrataEntry[] = [];
+        for (const art of articles) {
+            const setShort = art.title.replace(/^Errata\s+/i, '').trim();
+            for (const entry of art.entries || []) {
+                list.push({
+                    ...entry,
+                    setTitle: art.title,
+                    setShort,
+                    setTextClass: art.textClass || 'text-accent-spirit',
+                    setBadgeClass: SET_BADGE_MAP[setShort] || 'bg-rift-800 text-rift-200 border-rift-700',
+                });
+            }
+        }
+        return list.sort((a, b) => a.cardName.localeCompare(b.cardName, 'en', { sensitivity: 'base' }));
+    }, [articles]);
+
+    // Scroll to #id if present in URL on initial load
+    useEffect(() => {
+        const hash = window.location.hash.replace(/^#/, '');
+        if (!hash) return;
+        const target = document.getElementById(hash);
+        if (target) {
+            requestAnimationFrame(() => {
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        }
+    }, []);
+
+    if (!articles || articles.length === 0) {
+        return (
+            <div className="text-center py-12">
+                <p className="text-rift-400 italic">Aucun document Errata ou FAQ disponible pour le moment.</p>
+            </div>
+        );
+    }
+
     const terms = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
-    const filteredEntries = terms.length > 0
-        ? entries.filter((e) => {
-              const haystack = `${e.cardName} ${e.newText} ${e.oldText} ${e.group || ''}`.toLowerCase();
-              return terms.every((term) => haystack.includes(term));
-          })
-        : entries;
+
+    const filteredEntries = useMemo(() => {
+        return allEntries.filter((e) => {
+            if (selectedSet !== 'all' && e.setShort.toLowerCase() !== selectedSet) return false;
+            if (terms.length === 0) return true;
+            const haystack = `${e.cardName} ${e.newText} ${e.oldText} ${e.group || ''} ${e.setShort}`.toLowerCase();
+            return terms.every((t) => haystack.includes(t));
+        });
+    }, [allEntries, selectedSet, terms]);
+
+    // Map each letter A-Z to the first matching card id
+    const letterToFirstId = useMemo(() => {
+        const map = new Map<string, string>();
+        for (const e of filteredEntries) {
+            const first = e.cardName.charAt(0).toUpperCase();
+            if (/[A-Z]/.test(first) && !map.has(first)) {
+                map.set(first, e.id);
+            }
+        }
+        return map;
+    }, [filteredEntries]);
+
+    // Group left sidebar list by set: Origins -> Spiritforged -> Unleashed -> Vendetta -> Radiance
+    const sidebarGroups = useMemo(() => {
+        const bySet = new Map<string, FlatErrataEntry[]>();
+        for (const s of SET_ORDER) bySet.set(s, []);
+        for (const e of filteredEntries) {
+            const bucket = bySet.get(e.setShort);
+            if (bucket) bucket.push(e);
+            else bySet.set(e.setShort, [e]);
+        }
+        return Array.from(bySet.entries()).filter(([, items]) => items.length > 0);
+    }, [filteredEntries]);
 
     const handleCopy = async (id: string) => {
         const url = `${window.location.origin}${window.location.pathname}#${id}`;
@@ -67,196 +247,264 @@ export default function ErrataViewer({ articles }: { articles: Article[] }) {
         }
     };
 
-    if (!articles || articles.length === 0) {
-        return (
-            <div className="text-center py-12">
-                <p className="text-rift-400 italic">Aucun document Errata ou FAQ disponible pour le moment.</p>
-            </div>
-        );
-    }
+    const jumpToId = (id: string) => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    };
 
     return (
-        <div className="flex flex-col gap-8">
-            {/* Document Selection Buttons */}
-            <div className="flex flex-wrap justify-center gap-3">
-                {articles.map((article, index) => (
-                    <button
-                        key={index}
-                        onClick={() => setSelectedArticle(article)}
-                        className={`px-4 py-2 rounded-lg font-display font-bold text-sm transition-all duration-300 border ${selectedArticle === article
-                            ? (article.activeClass || 'bg-[#BE4594] text-white border-[#BE4594] shadow-lg shadow-[#BE4594]/30')
-                            : 'bg-rift-800/50 text-rift-300 border-rift-700/50 hover:bg-rift-700 hover:text-rift-100'
-                            }`}
-                    >
-                        {article.title}
-                    </button>
-                ))}
+        <div className="flex flex-col gap-6">
+            {/* 5 Orange Glowing Visual Buttons — one per Set */}
+            <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3">
+                {articles.map((article, idx) => {
+                    const setName = article.title.replace(/^Errata\s+/i, '').trim();
+                    if (!article.visualLink) return null;
+                    return (
+                        <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setPopupArticle(article)}
+                            className="group flex items-center gap-2 px-3 py-1.5 rounded-xl bg-accent-spirit/10 border border-accent-spirit/60 text-accent-spirit hover:bg-accent-spirit hover:text-white transition-all duration-300 shadow-[0_0_15px_rgba(255,102,51,0.22)] hover:shadow-[0_0_24px_rgba(255,102,51,0.45)]"
+                        >
+                            <div className="w-6 h-6 rounded-lg overflow-hidden border border-accent-spirit/40 group-hover:border-white/50 transition-colors bg-rift-800 flex items-center justify-center relative shrink-0">
+                                {article.visualImage && (
+                                    <img
+                                        src={article.visualImage}
+                                        alt=""
+                                        className="w-full h-full object-cover"
+                                        onError={(e) => {
+                                            (e.target as HTMLImageElement).style.display = 'none';
+                                        }}
+                                    />
+                                )}
+                                <svg className="w-3 h-3 absolute pointer-events-none group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
+                            </div>
+                            <span className="text-xs font-display font-bold uppercase tracking-wider">
+                                Visuels {setName}
+                            </span>
+                        </button>
+                    );
+                })}
             </div>
 
-            <div className="w-full bg-rift-800/50 border border-rift-700/50 rounded-2xl p-4 md:p-8 text-center text-rift-300 animate-fade-in relative overflow-hidden">
-                <div className="relative flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
-                    {/* Left side: Visual Link Button */}
-                    <div className="flex-1 flex justify-start z-10">
-                        {selectedArticle?.visualLink && (
+            {/* Filter by Set + PDF downloads */}
+            <div className="bg-rift-800/40 border border-rift-700/50 rounded-2xl p-4 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setSelectedSet('all')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-display font-bold transition-all border ${
+                            selectedSet === 'all'
+                                ? 'bg-accent-spirit text-rift-950 border-accent-spirit shadow-sm'
+                                : 'bg-rift-900/70 text-rift-300 border-rift-700/60 hover:text-rift-100'
+                        }`}
+                    >
+                        Tous ({allEntries.length})
+                    </button>
+                    {articles.map((art) => {
+                        const setShort = art.title.replace(/^Errata\s+/i, '').trim();
+                        const key = setShort.toLowerCase();
+                        const count = art.entries?.length || 0;
+                        const isActive = selectedSet === key;
+                        return (
                             <button
-                                onClick={() => setIsPopupOpen(true)}
-                                className="group flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-accent-spirit/10 border border-accent-spirit/60 text-accent-spirit hover:bg-accent-spirit hover:text-white transition-all duration-300 shadow-[0_0_15px_rgba(255,102,51,0.3)] hover:shadow-[0_0_25px_rgba(255,102,51,0.5)] animate-[glow-pulse_2s_ease-in-out_infinite]"
+                                key={key}
+                                type="button"
+                                onClick={() => setSelectedSet(key)}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-display font-bold transition-all border ${
+                                    isActive
+                                        ? art.activeClass || 'bg-accent-spirit text-rift-950 border-accent-spirit'
+                                        : 'bg-rift-900/70 text-rift-300 border-rift-700/60 hover:text-rift-100'
+                                }`}
                             >
-                                <div className="w-7 h-7 rounded-lg overflow-hidden border border-accent-spirit/40 group-hover:border-white/50 transition-colors bg-rift-800 flex items-center justify-center relative">
-                                    {selectedArticle.visualImage ? (
-                                        <img
-                                            src={selectedArticle.visualImage}
-                                            alt=""
-                                            className="w-full h-full object-cover"
-                                            onError={(e) => {
-                                                (e.target as HTMLImageElement).style.display = 'none';
-                                            }}
-                                        />
-                                    ) : null}
-                                    <svg className="w-3.5 h-3.5 absolute pointer-events-none group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                    </svg>
-                                </div>
-                                <span className="text-xs font-display font-bold uppercase tracking-wider pr-1">Visuels Errata</span>
+                                {setShort} ({count})
                             </button>
-                        )}
-                    </div>
-
-                    {/* Center: Title (absolute positioned on md+) */}
-                    <h2 className={`text-2xl font-display font-bold md:absolute md:left-1/2 md:-translate-x-1/2 w-full md:w-auto text-center ${selectedArticle?.textClass || 'text-[#BE4594]'}`}>
-                        {selectedArticle?.title}
-                    </h2>
-
-                    {/* Right side: Update Date + PDF Download */}
-                    <div className="flex-1 flex flex-wrap items-center justify-end gap-3 z-10">
-                        {selectedArticle?.date && (
-                            <span className="text-sm text-rift-500 italic flex items-center gap-1">Mis à jour le <span className="text-emerald-400 font-medium font-sans">{selectedArticle.date}</span></span>
-                        )}
-                        {selectedArticle?.content && (
-                            <a
-                                href={selectedArticle.content}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rift-800/80 hover:bg-rift-700/80 border border-rift-700/60 text-xs font-semibold text-rift-200 transition-colors"
-                            >
-                                <svg className="w-3.5 h-3.5 text-accent-spirit" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                </svg>
-                                PDF
-                            </a>
-                        )}
-                    </div>
+                        );
+                    })}
                 </div>
 
-                {entries.length > 0 ? (
-                    <div className="space-y-5 text-left">
-                        {/* Search bar */}
-                        <div className="relative">
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Rechercher une carte ou un texte (ex: Elnuk, Falling Star, Hidden...)"
-                                className="w-full pl-10 pr-24 py-2.5 rounded-xl bg-rift-900/90 border border-rift-700/60 text-rift-100 placeholder-rift-500 focus:border-accent-spirit focus:ring-1 focus:ring-accent-spirit outline-none text-sm"
-                            />
-                            <svg className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-rift-500 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                            </svg>
-                            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-rift-400">
-                                {filteredEntries.length} carte{filteredEntries.length > 1 ? 's' : ''}
-                            </span>
-                        </div>
+                {/* Search + A-Z Jump Strip */}
+                <div className="space-y-3">
+                    <div className="relative">
+                        <input
+                            type="text"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Rechercher une carte ou un texte (ex: Arise, Falling Star, Hidden...)"
+                            className="w-full pl-10 pr-24 py-2.5 rounded-xl bg-rift-900/90 border border-rift-700/60 text-rift-100 placeholder-rift-500 focus:border-accent-spirit focus:ring-1 focus:ring-accent-spirit outline-none text-sm"
+                        />
+                        <svg className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-rift-500 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-accent-spirit font-medium">
+                            {filteredEntries.length} carte{filteredEntries.length > 1 ? 's' : ''}
+                        </span>
+                    </div>
 
-                        {filteredEntries.length === 0 ? (
-                            <div className="text-center py-12 text-rift-400 text-sm">
-                                Aucune carte trouvée pour « {search} ».
-                            </div>
-                        ) : (
-                            <div className="grid grid-cols-1 gap-4">
-                                {filteredEntries.map((entry) => (
-                                    <div
-                                        key={entry.id}
-                                        id={entry.id}
-                                        className="group scroll-mt-24 rounded-xl bg-rift-900/70 border border-rift-700/50 p-4 sm:p-5 hover:border-rift-600/80 transition-colors"
-                                    >
-                                        <div className="flex items-start justify-between gap-3 mb-3">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <h3 className="text-base sm:text-lg font-display font-bold text-rift-50">
-                                                    {highlightText(entry.cardName, terms)}
-                                                </h3>
-                                                {entry.group && (
-                                                    <span className="px-2 py-0.5 rounded-md bg-rift-800 border border-rift-700/60 text-[11px] font-medium text-rift-300">
-                                                        {entry.group}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleCopy(entry.id)}
-                                                title="Copier le lien vers cet errata"
-                                                className="shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium text-rift-400 hover:text-accent-spirit hover:bg-rift-800 transition-colors flex items-center gap-1.5"
-                                            >
-                                                {copiedId === entry.id ? (
-                                                    <span className="text-emerald-400">Copié !</span>
-                                                ) : (
-                                                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                                    </svg>
-                                                )}
-                                            </button>
+                    <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-[11px] font-display uppercase tracking-wider text-rift-500 mr-1.5">Index :</span>
+                        {ALPHABET.map((letter) => {
+                            const targetId = letterToFirstId.get(letter);
+                            return (
+                                <button
+                                    key={letter}
+                                    type="button"
+                                    disabled={!targetId}
+                                    onClick={() => targetId && jumpToId(targetId)}
+                                    className={`w-7 h-7 rounded-lg text-xs font-bold transition-colors ${
+                                        targetId
+                                            ? 'bg-rift-900/80 border border-rift-700/60 text-rift-200 hover:border-accent-spirit hover:text-accent-spirit cursor-pointer'
+                                            : 'bg-rift-900/30 border border-rift-800/40 text-rift-600 cursor-default'
+                                    }`}
+                                >
+                                    {letter}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
+
+            {/* Distinct 2-Column Layout: Left Sticky Card Index + Right Errata Cards */}
+            {filteredEntries.length === 0 ? (
+                <div className="text-center py-16 bg-rift-800/30 rounded-2xl border border-rift-700/40 text-rift-400 text-sm">
+                    Aucune carte trouvée pour « {search} ».
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-6 items-start">
+                    {/* Left Sticky Card Index grouped by Set */}
+                    <aside className="hidden lg:block lg:sticky lg:top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2 bg-rift-800/35 border border-rift-700/50 rounded-2xl p-3">
+                        <p className="text-[11px] font-display font-bold uppercase tracking-widest text-rift-400 px-2 pb-2 mb-2 border-b border-rift-700/50">
+                            Cartes ({filteredEntries.length})
+                        </p>
+                        <div className="space-y-3">
+                            {sidebarGroups.map(([setName, items]) => (
+                                <div key={setName} className="space-y-0.5">
+                                    <div className="px-2.5 py-1 flex items-center justify-between">
+                                        <span className="text-[10px] font-display font-bold uppercase tracking-wider text-accent-spirit">
+                                            {setName}
+                                        </span>
+                                        <span className="text-[10px] text-rift-500">{items.length}</span>
+                                    </div>
+                                    {items.map((entry) => (
+                                        <button
+                                            key={entry.id}
+                                            type="button"
+                                            onClick={() => jumpToId(entry.id)}
+                                            className="w-full text-left px-2.5 py-1 rounded-lg text-xs text-rift-300 hover:text-accent-spirit hover:bg-rift-900/70 transition-colors truncate block"
+                                        >
+                                            {entry.cardName}
+                                        </button>
+                                    ))}
+                                </div>
+                            ))}
+                        </div>
+                    </aside>
+
+                    {/* Right Cards List (Text on Left, Card Artwork on Right) */}
+                    <div className="space-y-4 min-w-0">
+                        {filteredEntries.map((entry) => {
+                            const { oldTokens, newTokens } = computeWordDiff(entry.oldText, entry.newText);
+
+                            return (
+                                <article
+                                    key={entry.id}
+                                    id={entry.id}
+                                    className="scroll-mt-24 rounded-2xl bg-rift-800/40 border border-rift-700/50 p-4 sm:p-6 hover:border-rift-600/80 transition-colors text-left"
+                                >
+                                    {/* Card Header */}
+                                    <div className="flex items-start justify-between gap-3 mb-4 pb-3 border-b border-rift-700/40">
+                                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                            <h3 className="text-lg sm:text-xl font-display font-bold text-rift-50 break-words">
+                                                {highlightQuery(entry.cardName, terms)}
+                                            </h3>
+                                            <span className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold ${entry.setBadgeClass}`}>
+                                                {entry.setShort}
+                                            </span>
+                                            {entry.group && entry.group.toLowerCase() !== entry.setShort.toLowerCase() && (
+                                                <span className="px-2 py-0.5 rounded-md bg-rift-900/80 border border-rift-700/60 text-[11px] text-rift-400">
+                                                    Carte {entry.group}
+                                                </span>
+                                            )}
                                         </div>
 
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                            <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 p-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleCopy(entry.id)}
+                                            title="Copier le lien vers cet errata"
+                                            className="shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium text-rift-400 hover:text-accent-spirit hover:bg-rift-900/80 transition-colors flex items-center gap-1.5"
+                                        >
+                                            {copiedId === entry.id ? (
+                                                <span className="text-emerald-400">Copié !</span>
+                                            ) : (
+                                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                                </svg>
+                                            )}
+                                        </button>
+                                    </div>
+
+                                    {/* Card Body: Diff Text Left + Artwork Right */}
+                                    <div className={entry.image ? 'grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_140px] gap-4 items-start' : ''}>
+                                        <div className="space-y-3 min-w-0">
+                                            {/* Current Text */}
+                                            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3.5">
                                                 <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">
-                                                    New Text
+                                                    Texte actuel
                                                 </span>
-                                                <p className="text-xs sm:text-sm text-rift-100 whitespace-pre-line leading-relaxed">
-                                                    {highlightText(entry.newText, terms)}
+                                                <p className="text-xs sm:text-sm text-rift-100 whitespace-pre-line leading-relaxed break-words">
+                                                    {renderDiffTokens(newTokens, 'added', terms)}
                                                 </p>
                                             </div>
+
+                                            {/* Printed Wording (always shown) */}
                                             {entry.oldText && (
-                                                <div className="rounded-lg bg-rose-500/10 border border-rose-500/20 p-3">
+                                                <div className="rounded-xl bg-rose-500/10 border border-rose-500/20 p-3.5">
                                                     <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-rose-400 mb-1.5">
-                                                        Old Text
+                                                        Texte original
                                                     </span>
-                                                    <p className="text-xs sm:text-sm text-rift-300 whitespace-pre-line leading-relaxed">
-                                                        {highlightText(entry.oldText, terms)}
+                                                    <p className="text-xs sm:text-sm text-rift-300 whitespace-pre-line leading-relaxed break-words">
+                                                        {renderDiffTokens(oldTokens, 'removed', terms)}
                                                     </p>
                                                 </div>
                                             )}
                                         </div>
+
+                                        {entry.image && (
+                                            <div className="w-32 sm:w-full mx-auto sm:mx-0 shrink-0 rounded-xl overflow-hidden border border-rift-700/60 bg-rift-900/80 shadow-md">
+                                                <img
+                                                    src={entry.image}
+                                                    alt={entry.cardName}
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    className="w-full h-auto object-cover block"
+                                                />
+                                            </div>
+                                        )}
                                     </div>
-                                ))}
-                            </div>
-                        )}
+                                </article>
+                            );
+                        })}
                     </div>
-                ) : (
-                    <div className="min-h-[800px] w-full bg-rift-900/50 flex flex-col justify-center rounded-xl overflow-hidden shadow-inner">
-                        {selectedArticle?.content ? (
-                            <PDFViewer url={selectedArticle.content} />
-                        ) : (
-                            <div className="flex items-center justify-center h-64 text-rift-500">
-                                Document non disponible
-                            </div>
-                        )}
-                    </div>
-                )}
-            </div>
+                </div>
+            )}
 
             {/* Visual Popup Modal */}
-            {isPopupOpen && selectedArticle?.visualLink && (
+            {popupArticle?.visualLink && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-fade-in">
                     <div
                         className="absolute inset-0 bg-rift-950/90 backdrop-blur-sm"
-                        onClick={() => setIsPopupOpen(false)}
+                        onClick={() => setPopupArticle(null)}
                     ></div>
 
                     <div className="relative w-full max-w-sm transform transition-all animate-slide-up-delay-2">
-                        {/* Close button */}
                         <button
-                            onClick={() => setIsPopupOpen(false)}
+                            onClick={() => setPopupArticle(null)}
                             className="absolute -top-12 right-0 p-2 text-rift-400 hover:text-white transition-colors"
                         >
                             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -265,60 +513,55 @@ export default function ErrataViewer({ articles }: { articles: Article[] }) {
                         </button>
 
                         <a
-                            href={selectedArticle.visualLink}
-                            className="group block bg-[#131a27] rounded-3xl overflow-hidden border border-rift-700/30 shadow-2xl shadow-black/80 hover:border-accent-spirit/50 transition-all duration-500"
+                            href={popupArticle.visualLink}
+                            className="group block relative overflow-hidden rounded-2xl border border-rift-700/50 bg-rift-800 hover:border-accent-spirit/40 transition-all duration-300 shadow-2xl hover:shadow-card-hover hover:-translate-y-1 flex flex-col text-left"
                         >
-                            {/* Image Section */}
-                            <div className="relative h-56 overflow-hidden">
-                                {selectedArticle.visualImage ? (
+                            <div className="relative h-56 overflow-hidden flex-shrink-0 bg-rift-900">
+                                {popupArticle.visualImage ? (
                                     <img
-                                        src={selectedArticle.visualImage}
-                                        alt={selectedArticle.visualTitle}
-                                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                                        src={popupArticle.visualImage}
+                                        alt={popupArticle.visualTitle}
+                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                     />
                                 ) : (
-                                    <div className="w-full h-full bg-gradient-to-br from-rift-800 to-rift-900 flex items-center justify-center">
-                                        <svg className="w-16 h-16 text-rift-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                        </svg>
+                                    <div className="w-full h-full flex items-center justify-center text-4xl bg-gradient-to-br from-rift-800 to-rift-900">
+                                        ✨
                                     </div>
                                 )}
+                                <div className="absolute inset-0 bg-gradient-to-t from-rift-900/90 via-transparent to-transparent"></div>
                             </div>
 
-                            {/* Content Section */}
-                            <div className="p-6 flex flex-col bg-[#131a27]">
-                                {/* Tags */}
-                                <div className="flex flex-wrap gap-2 mb-4">
-                                    {(selectedArticle.visualTags || ['Règles', 'Errata']).map((tag) => (
-                                        <span key={tag} className={`px-3 py-1 text-[10px] font-bold rounded-full border border-opacity-50 tracking-wider ${tag.toLowerCase() === 'règles' ? 'bg-[#1e293b] text-[#3b82f6] border-[#3b82f6]/30' :
-                                            tag.toLowerCase() === 'errata' ? 'bg-[#2d1e1e] text-[#f59e0b] border-[#f59e0b]/30' :
-                                                'bg-rift-800 text-rift-400 border-rift-700'
-                                            }`}>
-                                            {tag}
-                                        </span>
-                                    ))}
+                            <div className="p-6 flex-1 flex flex-col justify-between">
+                                <div>
+                                    {popupArticle.visualTags && popupArticle.visualTags.length > 0 && (
+                                        <div className="flex flex-wrap gap-1.5 mb-3">
+                                            {popupArticle.visualTags.map((tag, tIdx) => (
+                                                <span
+                                                    key={tIdx}
+                                                    className="px-2.5 py-0.5 text-[10px] font-semibold rounded-full bg-accent-spirit/15 text-accent-spirit border border-accent-spirit/30"
+                                                >
+                                                    {tag}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    <h3 className="text-lg font-display font-bold text-rift-100 group-hover:text-accent-spirit transition-colors duration-200 mb-2 leading-snug">
+                                        {popupArticle.visualTitle}
+                                    </h3>
+
+                                    <p className="text-rift-400 text-sm line-clamp-3 leading-relaxed">
+                                        {popupArticle.visualSummary}
+                                    </p>
                                 </div>
 
-                                {/* Title */}
-                                <h3 className="text-xl font-display font-black text-white mb-3 leading-tight tracking-wide uppercase group-hover:text-accent-spirit transition-colors duration-300">
-                                    {selectedArticle.visualTitle || "LES ERRATA SPIRITFORGED"}
-                                </h3>
-
-                                {/* Summary */}
-                                <p className="text-rift-300 text-sm leading-relaxed mb-6 block">
-                                    {selectedArticle.visualSummary || "Un résumé rapide des derniers Erratas pour Origins et Spiritforged."}
-                                </p>
-
-                                {/* Date */}
-                                <div className="mt-auto flex items-center justify-between border-t border-rift-800/50 pt-4">
-                                    <span className="text-accent-spirit text-xs font-bold uppercase tracking-widest flex items-center gap-2">
+                                <div className="mt-5 pt-4 border-t border-rift-700/50 flex items-center justify-between text-xs text-rift-500">
+                                    <span>{popupArticle.visualDate}</span>
+                                    <span className="text-accent-spirit font-bold flex items-center gap-1 group-hover:translate-x-1 transition-transform">
                                         Lire l'article
-                                        <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                                         </svg>
-                                    </span>
-                                    <span className="text-xs text-rift-500 font-medium">
-                                        {selectedArticle.visualDate || "12 février 2026"}
                                     </span>
                                 </div>
                             </div>
@@ -326,6 +569,24 @@ export default function ErrataViewer({ articles }: { articles: Article[] }) {
                     </div>
                 </div>
             )}
+
+            {/* Back to top button portaled to body */}
+            {mounted &&
+                createPortal(
+                    <button
+                        type="button"
+                        aria-label="Back to top"
+                        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                        className={`fixed bottom-6 right-6 z-[90] w-11 h-11 rounded-full bg-rift-800/95 hover:bg-accent-spirit text-accent-spirit hover:text-rift-950 border border-accent-spirit/40 shadow-lg flex items-center justify-center transition-all duration-200 ${
+                            showBackToTop ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'
+                        }`}
+                    >
+                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                        </svg>
+                    </button>,
+                    document.body
+                )}
         </div>
     );
 }
