@@ -326,6 +326,10 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
   const backToTopBtn = document.getElementById('back-to-top');
   const switchBtns = document.querySelectorAll<HTMLButtonElement>('[data-switch-lang]');
 
+  // Escape parent z-10 stacking context so footer never covers them
+  if (copyToast) document.body.appendChild(copyToast);
+  if (backToTopBtn) document.body.appendChild(backToTopBtn);
+
   let currentLang: 'en' | 'fr' = 'en';
 
   window.addEventListener('scroll', () => {
