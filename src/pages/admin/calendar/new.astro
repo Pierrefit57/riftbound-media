@@ -64,7 +64,7 @@ if (Astro.request.method === 'POST') {
     console.error('[calendar] ERROR DETAILS:', error.message, error.details, error.hint);
     errorMsg = `Erreur lors de la création de l'événement: ${error.message}`;
   } else {
-    return Astro.redirect(`/admin/calendar?success=created`);
+    return Astro.redirect('/calendar');
   }
 }
 ---
