@@ -20,13 +20,41 @@ const calendarEvents = (events || []).map(e => ({
   image_url: proxyUrl(e.image_url)
 }));
 const user = Astro.locals.user;
+
+const todayParisYMD = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+const upcomingEvents = calendarEvents
+  .filter((e) => {
+    const ref = e.end_date || e.start_date;
+    return ref ? ref.slice(0, 10) >= todayParisYMD : false;
+  })
+  .slice(0, 6);
+
+const eventsJsonLd = upcomingEvents.length > 0 ? {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  "itemListElement": upcomingEvents.map((e, idx) => ({
+    "@type": "ListItem",
+    "position": idx + 1,
+    "item": {
+      "@type": "Event",
+      "name": e.title,
+      "startDate": e.start_date,
+      ...(e.end_date ? { "endDate": e.end_date } : {}),
+      ...(e.description ? { "description": e.description } : {}),
+      ...(e.location ? { "location": { "@type": "Place", "name": e.location } } : {}),
+      ...(e.image_url ? { "image": e.image_url } : {}),
+      "url": `https://www.riftbound-media.fr/calendar?event=${e.id}`
+    }
+  }))
+} : null;
 ---
 
 <MainLayout
   title="Calendrier"
   description="Calendrier des tournois, sorties d'extensions et événements officiels et communautaires Riftbound TCG en France et à l'international."
 >
-  <div class="relative pt-16 pb-24 overflow-hidden">
+  {eventsJsonLd && <script type="application/ld+json" set:html={JSON.stringify(eventsJsonLd)} />}
+  <div class="relative pt-16 pb-24 overflow-x-clip">
     <!-- Radiance Shading Background -->
     <div class="absolute inset-x-0 top-0 h-[500px] pointer-events-none z-0" style="background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124,140,228,0.30), transparent);"></div>
     
