@@ -151,6 +151,7 @@ const SET_BADGE_MAP: Record<string, string> = {
 export default function ErrataViewer({ articles }: { articles: Article[] }) {
     const [popupArticle, setPopupArticle] = useState<Article | null>(null);
     const [selectedSet, setSelectedSet] = useState<string>('all');
+    const [selectedLetter, setSelectedLetter] = useState<string>('all');
     const [search, setSearch] = useState('');
     const [copiedId, setCopiedId] = useState<string | null>(null);
     const [showBackToTop, setShowBackToTop] = useState(false);
@@ -203,7 +204,7 @@ export default function ErrataViewer({ articles }: { articles: Article[] }) {
 
     const terms = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
 
-    const filteredEntries = useMemo(() => {
+    const baseFilteredEntries = useMemo(() => {
         return allEntries.filter((e) => {
             if (selectedSet !== 'all' && e.setShort.toLowerCase() !== selectedSet) return false;
             if (terms.length === 0) return true;
@@ -212,17 +213,19 @@ export default function ErrataViewer({ articles }: { articles: Article[] }) {
         });
     }, [allEntries, selectedSet, terms]);
 
-    // Map each letter A-Z to the first matching card id
-    const letterToFirstId = useMemo(() => {
-        const map = new Map<string, string>();
-        for (const e of filteredEntries) {
+    const availableLetters = useMemo(() => {
+        const set = new Set<string>();
+        for (const e of baseFilteredEntries) {
             const first = e.cardName.charAt(0).toUpperCase();
-            if (/[A-Z]/.test(first) && !map.has(first)) {
-                map.set(first, e.id);
-            }
+            if (/[A-Z]/.test(first)) set.add(first);
         }
-        return map;
-    }, [filteredEntries]);
+        return set;
+    }, [baseFilteredEntries]);
+
+    const filteredEntries = useMemo(() => {
+        if (selectedLetter === 'all') return baseFilteredEntries;
+        return baseFilteredEntries.filter((e) => e.cardName.charAt(0).toUpperCase() === selectedLetter);
+    }, [baseFilteredEntries, selectedLetter]);
 
     // Group left sidebar list by set: Origins -> Spiritforged -> Unleashed -> Vendetta -> Radiance
     const sidebarGroups = useMemo(() => {
@@ -347,19 +350,33 @@ export default function ErrataViewer({ articles }: { articles: Article[] }) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-[11px] font-display uppercase tracking-wider text-rift-500 mr-1.5">Index :</span>
+                        <span className="text-[11px] font-display uppercase tracking-wider text-rift-500 mr-1.5">Filtre :</span>
+                        <button
+                            type="button"
+                            onClick={() => setSelectedLetter('all')}
+                            className={`px-2.5 h-7 rounded-lg text-xs font-bold transition-colors ${
+                                selectedLetter === 'all'
+                                    ? 'bg-accent-spirit text-rift-950 border border-accent-spirit'
+                                    : 'bg-rift-900/80 border border-rift-700/60 text-rift-300 hover:border-accent-spirit hover:text-accent-spirit'
+                            }`}
+                        >
+                            Tous
+                        </button>
                         {ALPHABET.map((letter) => {
-                            const targetId = letterToFirstId.get(letter);
+                            const hasMatch = availableLetters.has(letter);
+                            const isActive = selectedLetter === letter;
                             return (
                                 <button
                                     key={letter}
                                     type="button"
-                                    disabled={!targetId}
-                                    onClick={() => targetId && jumpToId(targetId)}
+                                    disabled={!hasMatch}
+                                    onClick={() => setSelectedLetter(isActive ? 'all' : letter)}
                                     className={`w-7 h-7 rounded-lg text-xs font-bold transition-colors ${
-                                        targetId
-                                            ? 'bg-rift-900/80 border border-rift-700/60 text-rift-200 hover:border-accent-spirit hover:text-accent-spirit cursor-pointer'
-                                            : 'bg-rift-900/30 border border-rift-800/40 text-rift-600 cursor-default'
+                                        isActive
+                                            ? 'bg-accent-spirit text-rift-950 border border-accent-spirit'
+                                            : hasMatch
+                                                ? 'bg-rift-900/80 border border-rift-700/60 text-rift-200 hover:border-accent-spirit hover:text-accent-spirit cursor-pointer'
+                                                : 'bg-rift-900/30 border border-rift-800/40 text-rift-600 cursor-default'
                                     }`}
                                 >
                                     {letter}
