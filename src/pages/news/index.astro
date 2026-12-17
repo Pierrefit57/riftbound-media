@@ -41,7 +41,7 @@ const regularNews = (allNews?.filter((n) => !featuredNews.some(f => f.slug === n
     <!-- Radiance Shading Background -->
     <div class="absolute inset-x-0 top-0 h-[500px] pointer-events-none z-0" style="background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124,140,228,0.30), transparent);"></div>
 
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 relative z-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
 
     <div class="mb-12 text-center">
       <div class="flex items-center justify-center gap-3 mb-3">
@@ -58,7 +58,7 @@ const regularNews = (allNews?.filter((n) => !featuredNews.some(f => f.slug === n
     </div>
 
     {featuredNews.length > 0 && (
-      <section id="featured-section" class="mb-14 transition-all duration-300">
+      <section id="featured-section" class="max-w-6xl mx-auto mb-14 transition-all duration-300">
         <div class="flex flex-col-reverse sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
           <div class="flex items-center gap-3">
             <div class="w-1 h-6 rounded-full bg-gradient-to-b from-accent-spirit to-accent-sakura"></div>
