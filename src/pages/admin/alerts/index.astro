@@ -22,15 +22,27 @@ const { data: profiles } = await supabase
   .from('profiles')
   .select('id, username');
 
-// 4. Récupérer les emails via auth.admin
-const { data: { users } } = await supabase.auth.admin.listUsers();
+// 4. Récupérer tous les utilisateurs auth (paginé au-delà de 50)
+const users: any[] = [];
+let page = 1;
+const perPage = 1000;
+while (true) {
+  const { data: { users: pageUsers } } = await supabase.auth.admin.listUsers({ page, perPage });
+  if (!pageUsers || pageUsers.length === 0) break;
+  users.push(...pageUsers);
+  if (pageUsers.length < perPage) break;
+  page++;
+}
+
+const usersById = new Map(users.map(u => [u.id, u]));
+const profilesById = new Map((profiles || []).map(p => [p.id, p]));
 
 // Construire un map event_id → [followers]
 const followsByEvent = new Map<string, { user_id: string; username: string; email: string }[]>();
 if (allFollows) {
   for (const follow of allFollows) {
-    const user = users?.find(u => u.id === follow.user_id);
-    const profile = profiles?.find(p => p.id === follow.user_id);
+    const user = usersById.get(follow.user_id);
+    const profile = profilesById.get(follow.user_id);
     const follower = {
       user_id: follow.user_id,
       username: profile?.username || user?.user_metadata?.username || 'Inconnu',

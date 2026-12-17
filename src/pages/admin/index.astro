@@ -17,14 +17,26 @@ Astro.response.headers.set('Vercel-CDN-Cache-Control', 'no-store');
 Astro.response.headers.set('Pragma', 'no-cache');
 Astro.response.headers.set('Expires', '0');
 
-// 1. Articles Stats
-const { data: articles } = await supabase
-  .from('articles')
-  .select('id, published, title, slug')
-  .order('created_at', { ascending: false });
+// 1. Articles Stats (lightweight count queries)
+const [{ count: totalCount }, { count: pubCount }, { data: recentDrafts }, { data: upcomingEvents }] = await Promise.all([
+  supabase.from('articles').select('id', { count: 'exact', head: true }),
+  supabase.from('articles').select('id', { count: 'exact', head: true }).eq('published', true),
+  supabase
+    .from('articles')
+    .select('id, title, updated_at, created_at')
+    .eq('published', false)
+    .order('updated_at', { ascending: false })
+    .limit(4),
+  supabase
+    .from('calendar_events')
+    .select('id, title, start_date, type')
+    .gte('start_date', new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }) + 'T00:00:00')
+    .order('start_date', { ascending: true })
+    .limit(4),
+]);
 
-const totalArticles = articles?.length || 0;
-const publishedCount = articles?.filter((a) => a.published)?.length || 0;
+const totalArticles = totalCount || 0;
+const publishedCount = pubCount || 0;
 const draftCount = totalArticles - publishedCount;
 
 const umamiShareUrl = "https://cloud.umami.is/analytics/eu/share/VjJpgvQiIFJSFV7W";
@@ -110,6 +122,50 @@ const isAdmin = Astro.locals.profile?.role === 'admin';
                 )}
               </div>
             </div>
+
+            {recentDrafts && recentDrafts.length > 0 && (
+              <div class="bg-rift-800/50 rounded-2xl border border-rift-700/50 p-5 shadow-card">
+                <div class="flex items-center justify-between mb-3">
+                  <h2 class="text-sm font-display font-bold text-rift-100 uppercase tracking-wider">Brouillons</h2>
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400">{draftCount}</span>
+                </div>
+                <div class="space-y-2">
+                  {recentDrafts.map((draft) => (
+                    <a
+                      href={`/admin/articles/${draft.id}`}
+                      class="block p-2.5 rounded-xl bg-rift-900/60 hover:bg-rift-800 border border-rift-700/40 hover:border-accent-spirit/40 transition-colors"
+                    >
+                      <p class="text-xs font-semibold text-rift-100 truncate">{draft.title}</p>
+                      <p class="text-[10px] text-rift-500 mt-0.5">
+                        Modifié le {new Date(draft.updated_at || draft.created_at).toLocaleDateString('fr-FR')}
+                      </p>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {upcomingEvents && upcomingEvents.length > 0 && (
+              <div class="bg-rift-800/50 rounded-2xl border border-rift-700/50 p-5 shadow-card">
+                <div class="flex items-center justify-between mb-3">
+                  <h2 class="text-sm font-display font-bold text-rift-100 uppercase tracking-wider">Prochains événements</h2>
+                  <a href="/admin/calendar" class="text-[11px] text-accent-spirit hover:underline">Tout voir</a>
+                </div>
+                <div class="space-y-2">
+                  {upcomingEvents.map((ev) => (
+                    <a
+                      href={`/admin/calendar/${ev.id}`}
+                      class="block p-2.5 rounded-xl bg-rift-900/60 hover:bg-rift-800 border border-rift-700/40 hover:border-accent-spirit/40 transition-colors"
+                    >
+                      <p class="text-xs font-semibold text-rift-100 truncate">{ev.title}</p>
+                      <p class="text-[10px] text-accent-spirit/80 mt-0.5">
+                        {new Date(ev.start_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })}
+                      </p>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
         </div>
     
     
@@ -140,7 +196,7 @@ const isAdmin = Astro.locals.profile?.role === 'admin';
                </div>
                <h2 class="text-xl font-bold text-rift-100 font-display uppercase tracking-widest relative z-10">Espace Rédacteur</h2>
                <p class="text-rift-400 mt-2 max-w-md mx-auto relative z-10">
-                 Les statistiques detaillées (vues, visiteurs, rebond) sont réservées aux administrateurs. Vous pouvez gérer vos articles via le menu latéral !
+                 Les statistiques détaillées (vues, visiteurs, rebond) sont réservées aux administrateurs. Vous pouvez gérer vos articles via le menu latéral !
                </p>
             </div>
           )}

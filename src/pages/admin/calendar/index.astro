@@ -3,16 +3,22 @@ export const prerender = false;
 
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { createServiceClient } from '../../../lib/supabase';
+import { proxyUrl } from '../../../lib/proxy';
 
 const supabase = createServiceClient();
+const isAdmin = Astro.locals.profile?.role === 'admin';
+const todayParisYMD = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 
-// Gérer la suppression
+// Gérer la suppression (admin uniquement)
 if (Astro.request.method === 'POST') {
   const formData = await Astro.request.formData();
   const action = formData.get('action');
   const eventId = formData.get('id') as string;
 
   if (action === 'delete' && eventId) {
+    if (!isAdmin) {
+      return Astro.redirect('/admin/calendar?error=unauthorized');
+    }
     await supabase.from('calendar_events').delete().eq('id', eventId);
     return Astro.redirect('/admin/calendar?success=deleted');
   }
@@ -79,76 +85,111 @@ function getEventColor(type: string) {
       </div>
     </div>
 
-    <div slot="header-actions">
-      <a href="/admin/calendar/new" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent-spirit text-rift-950 text-sm font-bold hover:bg-accent-spirit/90 transition-all shadow-lg shadow-accent-spirit/20 hover:-translate-y-0.5 uppercase tracking-wider">
-        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+    <div slot="header-actions" class="flex items-center gap-2 sm:gap-4">
+      <div class="relative w-32 sm:w-48 lg:w-64">
+        <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-rift-400">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+        </span>
+        <input type="text" id="calendar-search" placeholder="Rechercher..." class="w-full bg-rift-950/80 border border-rift-700/50 rounded-lg pl-8 pr-3 py-1.5 text-xs sm:text-sm text-rift-100 placeholder-rift-500 focus:outline-none focus:border-accent-cyan/50 focus:ring-1 focus:ring-accent-cyan/50 transition-all font-medium" />
+      </div>
+      <a href="/admin/calendar/new" class="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-accent-spirit text-rift-950 text-xs sm:text-sm font-bold hover:bg-accent-spirit/90 transition-all shadow-lg shadow-accent-spirit/20 hover:-translate-y-0.5 uppercase tracking-wider flex-shrink-0">
+        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
         </svg>
-        Nouvel événement
+        <span class="hidden sm:inline">Nouvel événement</span>
+        <span class="sm:hidden">Nouveau</span>
       </a>
     </div>
 
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-      <p class="text-sm text-rift-400">{events?.length || 0} événement(s) programmé(s)</p>
+    <!-- Header & Filters -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <p class="text-sm text-rift-400 mr-2"><span id="calendar-count-display">{events?.length || 0}</span> événement(s)</p>
+        <button type="button" data-cal-filter="all" class="cal-filter-btn px-3 py-1 rounded-lg text-xs font-semibold border bg-accent-spirit/15 text-accent-spirit border-accent-spirit/40 transition-colors">Tous</button>
+        <button type="button" data-cal-filter="upcoming" class="cal-filter-btn px-3 py-1 rounded-lg text-xs font-semibold border bg-rift-950 text-rift-400 border-rift-700/50 hover:text-rift-200 transition-colors">À venir</button>
+        <button type="button" data-cal-filter="past" class="cal-filter-btn px-3 py-1 rounded-lg text-xs font-semibold border bg-rift-950 text-rift-400 border-rift-700/50 hover:text-rift-200 transition-colors">Passés</button>
+      </div>
     </div>
 
-    <!-- Events list -->
-    <div class="space-y-2">
+    <!-- Events mini-cards grid (10 per row on xl, TCG card style) -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-2.5" id="calendar-events-list">
       {events && events.length > 0 ? (
-        events.map((event) => (
-          <div class="flex items-center justify-between gap-4 p-4 bg-rift-800/40 rounded-xl border border-rift-700/50 transition-all group">
-            <div class="flex items-center gap-4 min-w-0 flex-1">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2 mb-1">
-                  <span class="text-sm font-bold text-rift-50 truncate">
-                    {event.title}
-                  </span>
-                  <span class:list={["px-2 py-0.5 text-[9px] font-bold rounded border uppercase tracking-wider", getEventColor(event.type)]}>
-                    {event.type}
-                  </span>
+        events.map((event) => {
+          const endYMD = (event.end_date || event.start_date).split('T')[0];
+          const isUpcoming = endYMD >= todayParisYMD;
+          const imgSrc = event.image_url ? proxyUrl(event.image_url.split('#')[0]) : '';
+          const imgPos = event.image_position || '50% 50%';
+          return (
+          <div
+            class:list={[
+              'calendar-event-item relative aspect-[5/7] rounded-xl bg-rift-950 border-2 border-rift-700/70 hover:border-accent-spirit/80 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 shadow-md group',
+              !isUpcoming && 'opacity-70 hover:opacity-100',
+            ]}
+            data-upcoming={isUpcoming ? 'true' : 'false'}
+            data-search={`${event.title} ${event.location || ''} ${event.type || ''}`.toLowerCase()}
+          >
+            <!-- Full-bleed TCG Card Artwork (clickable to edit) -->
+            <a href={`/admin/calendar/${event.id}`} class="block w-full h-full relative" title={`Éditer : ${event.title}`}>
+              {imgSrc ? (
+                <img
+                  src={imgSrc}
+                  alt={event.title}
+                  loading="lazy"
+                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  style={`object-position: ${imgPos};`}
+                />
+              ) : (
+                <div class="w-full h-full bg-gradient-to-br from-rift-900 via-rift-950 to-rift-800 flex items-center justify-center text-rift-700">
+                  <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
                 </div>
-                <div class="flex items-center gap-3 text-xs text-rift-400">
-                  <span class="text-accent-spirit/80">
-                    {new Date(event.start_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })}
-                  </span>
-                  {event.location && (
-                    <>
-                      <span class="opacity-40">|</span>
-                      <span>📍 {event.location}</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
+              )}
 
-            <div class="flex items-center gap-2 flex-shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
-              <div class="w-10 h-10 rounded-lg bg-rift-950 border border-rift-700/50 overflow-hidden flex-shrink-0">
-                {event.image_url ? (
-                  <img src={event.image_url} alt="" class="w-full h-full object-cover" />
-                ) : (
-                  <div class="w-full h-full flex items-center justify-center">
-                    <svg class="w-4 h-4 text-rift-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                  </div>
-                )}
+              <!-- Card Frame Inner Vignette -->
+              <div class="absolute inset-0 bg-gradient-to-t from-rift-950 via-rift-950/60 to-transparent"></div>
+              <div class="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-[10px] pointer-events-none"></div>
+
+              <!-- Top Badges -->
+              <span class:list={["absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[8px] font-bold rounded border uppercase tracking-wider backdrop-blur-sm leading-none", getEventColor(event.type)]}>
+                {event.type}
+              </span>
+              {!isUpcoming && (
+                <span class="absolute top-1.5 right-1.5 px-1 py-0.5 text-[8px] font-bold rounded bg-rift-950/85 text-rift-400 border border-rift-700/60 uppercase leading-none">
+                  Passé
+                </span>
+              )}
+
+              <!-- Card Bottom Info -->
+              <div class="absolute inset-x-0 bottom-0 p-2 pr-7">
+                <h3 class="text-[11px] font-bold text-rift-50 leading-tight line-clamp-2 drop-shadow-sm">
+                  {event.title}
+                </h3>
+                <p class="text-[9px] text-accent-spirit font-semibold truncate mt-0.5">
+                  {new Date(event.start_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Europe/Paris' })}
+                </p>
               </div>
-              <a href={`/admin/calendar/${event.id}`} class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent-cyan/10 text-accent-cyan hover:bg-accent-cyan/20 border border-accent-cyan/20 transition-colors uppercase tracking-wider">
-                Éditer
-              </a>
+            </a>
+
+            <!-- Compact Delete Button (bottom-right) -->
+            {isAdmin && (
               <button 
                 type="button" 
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors uppercase tracking-wider delete-btn"
+                class="absolute bottom-1.5 right-1.5 z-10 w-5 h-5 rounded-md bg-rift-950/85 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 flex items-center justify-center transition-colors delete-btn opacity-80 group-hover:opacity-100"
                 data-id={event.id}
+                title="Supprimer l'événement"
+                aria-label="Supprimer l'événement"
               >
-                Supprimer
+                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
-            </div>
+            )}
           </div>
-        ))
+          );
+        })
       ) : (
-        <div class="text-center py-20 bg-rift-800/20 rounded-2xl border border-dashed border-rift-700/50">
+        <div class="col-span-full text-center py-20 bg-rift-800/20 rounded-2xl border border-dashed border-rift-700/50">
           <p class="text-rift-400 text-lg mb-2">Aucun événement</p>
           <p class="text-rift-600 text-sm">Programmez votre premier événement pour commencer.</p>
         </div>
@@ -214,6 +255,54 @@ function getEventColor(type: string) {
       if (e.target === modal) {
         modal.classList.add('hidden');
       }
+    });
+
+    // Search & Upcoming/Past Filters
+    let activeCalFilter = 'all';
+    const calSearchInput = document.getElementById('calendar-search');
+    const calCountDisplay = document.getElementById('calendar-count-display');
+    const calFilterBtns = document.querySelectorAll('.cal-filter-btn');
+
+    function applyCalendarFilters() {
+      const term = (calSearchInput?.value || '').toLowerCase().trim();
+      const items = document.querySelectorAll('.calendar-event-item');
+      let visible = 0;
+
+      items.forEach((item) => {
+        const isUpcoming = item.dataset.upcoming === 'true';
+        const text = item.dataset.search || '';
+        const matchesFilter =
+          activeCalFilter === 'all' ||
+          (activeCalFilter === 'upcoming' && isUpcoming) ||
+          (activeCalFilter === 'past' && !isUpcoming);
+        const matchesSearch = !term || text.includes(term);
+
+        if (matchesFilter && matchesSearch) {
+          item.style.display = '';
+          visible++;
+        } else {
+          item.style.display = 'none';
+        }
+      });
+
+      if (calCountDisplay) {
+        calCountDisplay.textContent = visible;
+      }
+    }
+
+    calSearchInput?.addEventListener('input', applyCalendarFilters);
+
+    calFilterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeCalFilter = btn.dataset.calFilter || 'all';
+        calFilterBtns.forEach((b) => {
+          b.classList.remove('bg-accent-spirit/15', 'text-accent-spirit', 'border-accent-spirit/40');
+          b.classList.add('bg-rift-950', 'text-rift-400', 'border-rift-700/50');
+        });
+        btn.classList.add('bg-accent-spirit/15', 'text-accent-spirit', 'border-accent-spirit/40');
+        btn.classList.remove('bg-rift-950', 'text-rift-400', 'border-rift-700/50');
+        applyCalendarFilters();
+      });
     });
   </script>
 </AdminLayout>
