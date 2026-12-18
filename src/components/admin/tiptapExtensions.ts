@@ -474,6 +474,14 @@ function renderHoverInsertionLines(
   ];
 }
 
+export const VOLET_TOGGLE_ALL_EVENT = 'tiptap:volet-toggle-all';
+
+export function dispatchToggleAllVolets(collapsed: boolean) {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(VOLET_TOGGLE_ALL_EVENT, { detail: { collapsed } }));
+  }
+}
+
 const VoletNodeView: React.FC<NodeViewProps> = ({
   node,
   editor,
@@ -481,6 +489,25 @@ const VoletNodeView: React.FC<NodeViewProps> = ({
   updateAttributes,
   deleteNode,
 }) => {
+  const [collapsed, setCollapsed] = React.useState(false);
+
+  React.useEffect(() => {
+    const handler = (event: Event) => {
+      const custom = event as CustomEvent<{ collapsed: boolean }>;
+      if (typeof custom.detail?.collapsed === 'boolean') {
+        setCollapsed(custom.detail.collapsed);
+      }
+    };
+    window.addEventListener(VOLET_TOGGLE_ALL_EVENT, handler);
+    return () => window.removeEventListener(VOLET_TOGGLE_ALL_EVENT, handler);
+  }, []);
+
+  const toggleCollapsed = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setCollapsed((prev) => !prev);
+  };
+
   return h(
     NodeViewWrapper,
     {
@@ -491,14 +518,27 @@ const VoletNodeView: React.FC<NodeViewProps> = ({
     h(
       'div',
       {
-        className:
-          'flex items-center justify-between gap-2 px-3 py-2 bg-rift-950/70 border-b border-accent-spirit/20 rounded-t-lg',
+        className: `flex items-center justify-between gap-2 px-3 py-2 bg-rift-950/70 ${
+          collapsed ? 'rounded-lg' : 'border-b border-accent-spirit/20 rounded-t-lg'
+        }`,
         contentEditable: false,
       },
       h(
         'div',
         { className: 'flex items-center gap-2 flex-1 min-w-0' },
-        h('span', { className: 'text-accent-spirit/75 text-xs shrink-0' }, '▾'),
+        h(
+          'button',
+          {
+            type: 'button',
+            onClick: toggleCollapsed,
+            onMouseDown: (e: React.MouseEvent) => e.stopPropagation(),
+            className:
+              'w-5 h-5 flex items-center justify-center rounded text-accent-spirit hover:bg-accent-spirit/15 text-xs shrink-0 transition-colors cursor-pointer',
+            title: collapsed ? 'Déplier ce volet' : 'Replier ce volet',
+            'aria-expanded': !collapsed,
+          },
+          collapsed ? '▸' : '▾'
+        ),
         h('input', {
           type: 'text',
           value: node.attrs.title || '',
@@ -509,7 +549,21 @@ const VoletNodeView: React.FC<NodeViewProps> = ({
             updateAttributes({ title: e.target.value }),
           onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation(),
           onMouseDown: (e: React.MouseEvent) => e.stopPropagation(),
-        })
+        }),
+        collapsed
+          ? h(
+              'button',
+              {
+                type: 'button',
+                onClick: toggleCollapsed,
+                onMouseDown: (e: React.MouseEvent) => e.stopPropagation(),
+                className:
+                  'text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-rift-800/80 text-rift-400 hover:text-accent-spirit transition-colors shrink-0',
+                title: 'Cliquer pour déplier ce volet',
+              },
+              'Replié'
+            )
+          : null
       ),
       h(
         'button',
@@ -523,7 +577,9 @@ const VoletNodeView: React.FC<NodeViewProps> = ({
         '✕'
       )
     ),
-    h(NodeViewContent, { className: 'tiptap-volet-content px-3 py-2' })
+    h(NodeViewContent, {
+      className: collapsed ? 'tiptap-volet-content hidden' : 'tiptap-volet-content px-3 py-2',
+    })
   );
 };
 

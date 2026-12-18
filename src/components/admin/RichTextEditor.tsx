@@ -21,6 +21,7 @@ import {
   VideoBlock,
   VoletBlock,
   YoutubeBlock,
+  dispatchToggleAllVolets,
   extractYoutubeId,
   type BadgeColor,
 } from './tiptapExtensions';
@@ -379,6 +380,14 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
       .extendMarkRange('link')
       .setLink({ href: url.trim(), target: '_blank' })
       .run();
+  };
+
+  const [allVoletsCollapsed, setAllVoletsCollapsed] = useState(false);
+
+  const handleToggleAllVolets = () => {
+    const next = !allVoletsCollapsed;
+    setAllVoletsCollapsed(next);
+    dispatchToggleAllVolets(next);
   };
 
   const handleInsertVolet = () => {
@@ -748,6 +757,14 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
               title="Volet rétractable"
             >
               ▾ Volet
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleAllVolets}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-rift-800/70 hover:bg-rift-800 text-rift-300 hover:text-accent-spirit transition-colors"
+              title={allVoletsCollapsed ? 'Déplier tous les volets' : 'Replier tous les volets'}
+            >
+              {allVoletsCollapsed ? '▾ Tout déplier' : '▸ Tout plier'}
             </button>
             <button
               type="button"
