@@ -292,7 +292,7 @@ function getTagStyle(tag: string): string {
       )}
     </div>
 
-    <div class="prose prose-invert prose-orange max-w-none flow-root
+    <div class="prose prose-invert prose-orange max-w-none min-w-0 break-words flow-root
       prose-headings:font-display prose-headings:font-bold prose-headings:text-rift-50
       prose-h2:text-xl prose-h2:mt-8 prose-h2:mb-4
       prose-h3:text-lg prose-h3:mt-6 prose-h3:mb-3
@@ -435,7 +435,12 @@ function getTagStyle(tag: string): string {
     let isAnimating = false;
 
     // Scrollbar compensation — prevents layout shift when toggling overflow
+    let lightboxOpenScrollY = 0;
+    let rotatedDuringLightbox = false;
     function lockScroll() {
+      captureAnchor();
+      lightboxOpenScrollY = window.scrollY;
+      rotatedDuringLightbox = false;
       const scrollbarW = window.innerWidth - document.documentElement.clientWidth;
       document.body.style.overflow = 'hidden';
       document.body.style.paddingRight = scrollbarW + 'px';
@@ -443,6 +448,11 @@ function getTagStyle(tag: string): string {
     function unlockScroll() {
       document.body.style.overflow = '';
       document.body.style.paddingRight = '';
+      if (rotatedDuringLightbox) {
+        restoreAnchor();
+      } else if (Math.abs(window.scrollY - lightboxOpenScrollY) > 5) {
+        window.scrollTo({ top: lightboxOpenScrollY, behavior: 'instant' as ScrollBehavior });
+      }
     }
 
     // Compute the FLIP transform: from final position, invert back to source position
@@ -650,6 +660,114 @@ function getTagStyle(tag: string): string {
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeLightbox();
     });
+
+    // Reposition open image lightbox on viewport resize / orientation change
+    function repositionLightbox() {
+      if (!sourceElement || isAnimating || lightboxImg.classList.contains('hidden')) return;
+      if (overlay.style.pointerEvents !== 'auto') return;
+      const flip = computeFlip(sourceElement.getBoundingClientRect(), lightboxImg);
+      lightboxImg.style.transition = 'none';
+      lightboxImg.style.left = flip.finalX + 'px';
+      lightboxImg.style.top = flip.finalY + 'px';
+      lightboxImg.style.width = flip.finalW + 'px';
+      lightboxImg.style.height = flip.finalH + 'px';
+      lightboxImg.style.transform = 'translate(0, 0) scale(1, 1)';
+    }
+
+    // Preserve reading position on orientation change / horizontal resize
+    const ANCHOR_SELECTOR =
+      'article header, .prose h1, .prose h2, .prose h3, .prose h4, .prose p, .prose li, .prose blockquote, .prose img:not(.icon-tcg):not(.icon-energy), .prose video, .prose .youtube-embed, .prose details.article-volet > summary, .prose table';
+
+    type ScrollAnchor = { el: HTMLElement; ratio: number } | null;
+    let currentAnchor: ScrollAnchor = null;
+    let lastViewportWidth = window.innerWidth;
+    let isResizing = false;
+    let scrollRaf = 0;
+    let resizeEndTimer = 0;
+
+    function getAnchorLineY(): number {
+      const header = document.querySelector('header');
+      return (header ? header.getBoundingClientRect().height : 80) + 16;
+    }
+
+    function captureAnchor() {
+      if (isResizing) return;
+      if (window.scrollY <= 10) {
+        currentAnchor = null;
+        return;
+      }
+      const targetY = getAnchorLineY();
+      const candidates = document.querySelectorAll<HTMLElement>(ANCHOR_SELECTOR);
+      for (const el of candidates) {
+        const rect = el.getBoundingClientRect();
+        if (rect.height <= 0 || rect.width <= 0) continue;
+        if (rect.bottom > targetY) {
+          const ratio = Math.max(0, Math.min(1, (targetY - rect.top) / rect.height));
+          currentAnchor = { el, ratio };
+          return;
+        }
+      }
+    }
+
+    function restoreAnchor() {
+      if (!currentAnchor || !document.contains(currentAnchor.el)) return;
+      const rect = currentAnchor.el.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const targetY = getAnchorLineY();
+      const nextScrollY = window.scrollY + rect.top + rect.height * currentAnchor.ratio - targetY;
+      window.scrollTo({ top: Math.max(0, Math.round(nextScrollY)), behavior: 'instant' as ScrollBehavior });
+    }
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (isResizing || scrollRaf) return;
+        scrollRaf = requestAnimationFrame(() => {
+          scrollRaf = 0;
+          captureAnchor();
+        });
+      },
+      { passive: true }
+    );
+
+    function handleHorizontalResize() {
+      const newWidth = window.innerWidth;
+      if (Math.abs(newWidth - lastViewportWidth) <= 20) return;
+      lastViewportWidth = newWidth;
+      isResizing = true;
+
+      if (sourceElement) {
+        rotatedDuringLightbox = true;
+      }
+
+      requestAnimationFrame(() => {
+        restoreAnchor();
+        repositionLightbox();
+      });
+
+      window.clearTimeout(resizeEndTimer);
+      resizeEndTimer = window.setTimeout(() => {
+        requestAnimationFrame(() => {
+          restoreAnchor();
+          repositionLightbox();
+          isResizing = false;
+          captureAnchor();
+        });
+      }, 250);
+    }
+
+    window.addEventListener(
+      'resize',
+      () => {
+        repositionLightbox();
+        handleHorizontalResize();
+      },
+      { passive: true }
+    );
+    window.addEventListener('orientationchange', () => {
+      window.setTimeout(handleHorizontalResize, 50);
+    });
+    captureAnchor();
   </script>
 
 </MainLayout>
@@ -758,6 +876,11 @@ function getTagStyle(tag: string): string {
     margin-left: auto !important;
     margin-right: auto !important;
     display: block !important;
+  }
+
+  /* Prevent long raw URLs from causing horizontal overflow on mobile */
+  .prose a {
+    overflow-wrap: anywhere;
   }
 
   /* Article Underline - Site spirit orange (#E9870F) */
