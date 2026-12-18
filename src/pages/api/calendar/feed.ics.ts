@@ -48,12 +48,17 @@ function foldLine(line: string): string {
   return parts.join('\r\n');
 }
 
+function toParisYMD(dateStr: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(dateStr));
+}
+
 function toIcsDateValue(dateStr: string): string {
-  const d = new Date(dateStr);
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  return `${y}${m}${day}`;
+  return toParisYMD(dateStr).replace(/-/g, '');
 }
 
 function toIcsDateTimeValue(dateStr: string): string {
@@ -64,10 +69,13 @@ function toIcsDateTimeValue(dateStr: string): string {
  * For all-day events, iCalendar uses an EXCLUSIVE end date.
  * A single-day event on 2026-02-13 needs DTEND;VALUE=DATE:20260214
  */
-function addOneDay(dateStr: string): string {
-  const d = new Date(dateStr);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString();
+function addOneDayIcs(dateStr: string): string {
+  const [y, m, d] = toParisYMD(dateStr).split('-').map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  const ny = next.getUTCFullYear();
+  const nm = String(next.getUTCMonth() + 1).padStart(2, '0');
+  const nd = String(next.getUTCDate()).padStart(2, '0');
+  return `${ny}${nm}${nd}`;
 }
 
 function toIcsTimestamp(date: Date): string {
@@ -99,7 +107,7 @@ export const GET: APIRoute = async () => {
       const dtStart = toIcsDateValue(event.start_date);
       // Exclusive end: if no end_date or same as start, use start + 1 day
       const endDateStr = event.end_date || event.start_date;
-      const dtEnd = toIcsDateValue(addOneDay(endDateStr));
+      const dtEnd = addOneDayIcs(endDateStr);
 
       lines.push(`DTSTART;VALUE=DATE:${dtStart}`);
       lines.push(`DTEND;VALUE=DATE:${dtEnd}`);

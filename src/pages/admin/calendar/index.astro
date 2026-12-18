@@ -115,7 +115,7 @@ function getEventColor(type: string) {
     <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-2.5" id="calendar-events-list">
       {events && events.length > 0 ? (
         events.map((event) => {
-          const endYMD = (event.end_date || event.start_date).split('T')[0];
+          const endYMD = new Date(event.end_date || event.start_date).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
           const isUpcoming = endYMD >= todayParisYMD;
           const imgSrc = event.image_url ? proxyUrl(event.image_url.split('#')[0]) : '';
           const imgPos = event.image_position || '50% 50%';

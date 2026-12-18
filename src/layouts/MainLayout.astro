@@ -61,12 +61,12 @@ const toParisYMD = (dateStringOrDate: string | Date) => {
   }
 };
 
-// Requête simple avec marge UTC (hier → demain) puis filtrage JS précis
+// Requête avec marge UTC (hier → demain) incluant les événements multi-jours déjà commencés, puis filtrage JS précis
 const { data: activeEvents } = await supabase
   .from('calendar_events')
-  .select('id, title, start_date, end_date, image_url')
-  .gte('start_date', parisYesterdayStr + 'T00:00:00')
-  .lte('start_date', parisTomorrowStr + 'T23:59:59');
+  .select('id, title, start_date, end_date, image_url, image_position')
+  .lte('start_date', parisTomorrowStr + 'T23:59:59Z')
+  .or(`end_date.gte.${parisYesterdayStr}T00:00:00Z,and(end_date.is.null,start_date.gte.${parisYesterdayStr}T00:00:00Z)`);
 
 // Trouver l'événement en cours basé sur la date Paris
 const ongoingEvent = activeEvents
@@ -82,6 +82,43 @@ const ongoingEvent = activeEvents
     const bStartsToday = toParisYMD(b.start_date) === parisDateStr ? 0 : 1;
     return aStartsToday - bStartsToday;
   })[0] ?? null;
+
+const getOngoingMeta = (event: { start_date: string; end_date?: string | null }) => {
+  const startYMD = toParisYMD(event.start_date);
+  const endYMD = event.end_date ? toParisYMD(event.end_date) : startYMD;
+
+  if (startYMD === endYMD) {
+    return { label: "Aujourd'hui", dateRange: null };
+  }
+
+  const [sy, sm, sd] = startYMD.split('-').map(Number);
+  const [ey, em, ed] = endYMD.split('-').map(Number);
+  const cursor = new Date(Date.UTC(sy, sm - 1, sd));
+  const endUtc = new Date(Date.UTC(ey, em - 1, ed));
+  let isWeekendOnly = true;
+  let dayCount = 0;
+
+  while (cursor <= endUtc && dayCount <= 4) {
+    const dow = cursor.getUTCDay(); // 0=dim, 5=ven, 6=sam
+    if (dow !== 5 && dow !== 6 && dow !== 0) {
+      isWeekendOnly = false;
+      break;
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    dayCount++;
+  }
+  if (dayCount > 3) isWeekendOnly = false;
+
+  const startMonth = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(sy, sm - 1, sd)));
+  const endMonth = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' }).format(endUtc);
+  const dateRange = sy === ey && sm === em
+    ? `${sd}–${ed} ${endMonth}`
+    : `${sd} ${startMonth} – ${ed} ${endMonth}`;
+
+  return { label: isWeekendOnly ? 'Ce week-end' : 'En cours', dateRange };
+};
+
+const ongoingMeta = ongoingEvent ? getOngoingMeta(ongoingEvent) : null;
 
 
 ---
@@ -615,34 +652,48 @@ const ongoingEvent = activeEvents
 
     <!-- Main -->
     <main class="flex-1 relative">
-      {ongoingEvent && (
+      {ongoingEvent && ongoingMeta && (
         <div 
           id="event-notification" 
           data-event-id={ongoingEvent.id}
           style="display: none;"
-          class="fixed top-24 right-4 z-[60] w-72 event-toast pointer-events-none transition-opacity duration-300"
+          class="fixed top-24 left-4 right-4 sm:left-auto sm:w-80 z-[60] event-toast pointer-events-none transition-opacity duration-300"
         >
           <div class="group relative">
             <a 
               href="/calendar" 
-              class="bg-rift-900/90 backdrop-blur-md border border-accent-spirit/30 rounded-2xl overflow-hidden shadow-2xl flex items-center p-3 gap-3 hover:border-accent-spirit/60 transition-all duration-300 block"
+              class="bg-rift-950/95 backdrop-blur-md border border-accent-spirit/50 rounded-2xl overflow-hidden shadow-2xl shadow-accent-spirit/10 flex items-center p-3 gap-3 hover:border-accent-spirit/80 hover:shadow-accent-spirit/20 transition-all duration-300"
               onclick={`localStorage.setItem('dismissed-event-${ongoingEvent.id}', 'true')`}
             >
               {ongoingEvent.image_url && (
-                <div class="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0">
-                  <img src={proxyUrl(ongoingEvent.image_url)} alt="" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" loading="lazy" />
+                <div class="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 ring-1 ring-white/10">
+                  <img
+                    src={proxyUrl(ongoingEvent.image_url)}
+                    alt=""
+                    class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                    style={`object-position: ${ongoingEvent.image_position || '50% 50%'};`}
+                    loading="lazy"
+                  />
                 </div>
               )}
-              <div class="flex-1 min-w-0" id="notification-content">
-                <p class="text-[10px] font-bold text-accent-spirit uppercase tracking-widest mb-0.5">Aujourd'hui</p>
-                <p class="text-xs font-bold text-rift-50 leading-tight truncate">{ongoingEvent.title}</p>
-                <span class="text-[10px] text-rift-400 group-hover:text-accent-spirit mt-1 inline-block transition-colors">Voir le calendrier</span>
+              <div class="flex-1 min-w-0 pr-5" id="notification-content">
+                <p class="flex items-center gap-1.5 text-[10px] font-bold text-accent-spirit uppercase tracking-widest mb-0.5">
+                  <span class="relative flex h-1.5 w-1.5 shrink-0">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-spirit opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-accent-spirit"></span>
+                  </span>
+                  {ongoingMeta.label}
+                </p>
+                <p class="text-sm font-bold text-rift-50 leading-tight truncate">{ongoingEvent.title}</p>
+                <span class="text-[11px] text-rift-400 group-hover:text-accent-spirit mt-0.5 inline-block transition-colors">
+                  {ongoingMeta.dateRange ? `${ongoingMeta.dateRange} · Voir →` : "Voir le calendrier →"}
+                </span>
               </div>
             </a>
             
             <button 
               onclick={`event.preventDefault(); event.stopPropagation(); localStorage.setItem('dismissed-event-${ongoingEvent.id}', 'true'); document.getElementById('event-notification').remove()`} 
-              class="absolute top-2 right-2 p-1 text-rift-500 hover:text-rift-300 z-10" 
+              class="absolute top-2.5 right-2.5 p-1 rounded-md text-rift-500 hover:text-rift-200 hover:bg-rift-800/80 transition-colors z-10" 
               aria-label="Fermer"
             >
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

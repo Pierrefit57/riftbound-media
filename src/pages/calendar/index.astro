@@ -26,7 +26,7 @@ const todayParisYMD = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe
 const upcomingEvents = calendarEvents
   .filter((e) => {
     const ref = e.end_date || e.start_date;
-    return ref ? ref.slice(0, 10) >= todayParisYMD : false;
+    return ref ? new Date(ref).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }) >= todayParisYMD : false;
   })
   .slice(0, 6);
 
@@ -72,7 +72,7 @@ const eventsJsonLd = upcomingEvents.length > 0 ? {
         </h1>
         
         <p class="text-rift-300 max-w-xl mx-auto leading-relaxed text-balance text-sm">
-          Suivez les tournois, les lives et les mises à jour majeures de l'univers Riftbound. 
+          Suivez les tournois compétitifs, les sorties de set et mises à jour majeures de l'univers de Riftbound.
           Ne manquez aucun rendez-vous !
         </p>
       </div>

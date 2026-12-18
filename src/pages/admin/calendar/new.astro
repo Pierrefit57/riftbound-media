@@ -2,16 +2,15 @@
 export const prerender = false;
 
 import AdminLayout from '../../../layouts/AdminLayout.astro';
-import DateTimePicker from '../../../components/admin/DateTimePicker';
+import EventDateFields from '../../../components/admin/EventDateFields';
 import { createServiceClient } from '../../../lib/supabase';
 
 let errorMsg = '';
 let title = '';
 let description = '';
-let start_date = "";
-// Set default to current Paris time in YYYY-MM-DDTHH:mm format
-start_date = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).replace(' ', 'T').slice(0, 16);
-let end_date = '';
+// Default to today in Paris timezone (YYYY-MM-DD, parsed as local midnight)
+let start_date = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+let end_date: string | null = '';
 let type = 'community';
 let url = '';
 
@@ -20,7 +19,7 @@ let country = '';
 let image_url = '';
 let image_position = '50% 50%';
 let image_size = 'cover';
-let all_day = false;
+let all_day = true;
 
 if (Astro.request.method === 'POST') {
   const formData = await Astro.request.formData();
@@ -28,7 +27,7 @@ if (Astro.request.method === 'POST') {
   title = formData.get('title') as string;
   description = formData.get('description') as string;
   start_date = formData.get('start_date') as string;
-  end_date = formData.get('end_date') as string || null;
+  end_date = (formData.get('end_date') as string) || null;
   type = formData.get('type') as string;
   url = formData.get('url') as string || null;
   location = formData.get('location') as string || null;
@@ -38,33 +37,44 @@ if (Astro.request.method === 'POST') {
   image_size = formData.get('image_size') as string || 'cover';
   all_day = formData.get('all_day') === 'on';
 
-  const serviceClient = createServiceClient();
-  const { data: newEvent, error } = await serviceClient
-    .from('calendar_events')
-    .insert({
-      title,
-      description,
-      start_date: new Date(start_date).toISOString(),
-      end_date: end_date ? new Date(end_date).toISOString() : null,
-      all_day,
-      type,
-      url,
-      location,
-      country,
-      image_url,
-      image_position,
-      image_size,
-      author_id: Astro.locals.user?.id,
-    })
-    .select('id')
-    .single();
+  const parsedStart = start_date ? new Date(start_date) : new Date(NaN);
+  const parsedEnd = end_date ? new Date(end_date) : null;
 
-  if (error) {
-    console.error('[calendar] ERROR INSERT:', error);
-    console.error('[calendar] ERROR DETAILS:', error.message, error.details, error.hint);
-    errorMsg = `Erreur lors de la création de l'événement: ${error.message}`;
+  if (isNaN(parsedStart.getTime())) {
+    errorMsg = 'Veuillez sélectionner une date de début valide.';
+  } else if (parsedEnd && isNaN(parsedEnd.getTime())) {
+    errorMsg = 'La date de fin est invalide.';
+  } else if (parsedEnd && parsedEnd.getTime() < parsedStart.getTime()) {
+    errorMsg = 'La date de fin ne peut pas être antérieure à la date de début.';
   } else {
-    return Astro.redirect('/calendar');
+    const serviceClient = createServiceClient();
+    const { error } = await serviceClient
+      .from('calendar_events')
+      .insert({
+        title,
+        description,
+        start_date: parsedStart.toISOString(),
+        end_date: parsedEnd ? parsedEnd.toISOString() : null,
+        all_day,
+        type,
+        url,
+        location,
+        country,
+        image_url,
+        image_position,
+        image_size,
+        author_id: Astro.locals.user?.id,
+      })
+      .select('id')
+      .single();
+
+    if (error) {
+      console.error('[calendar] ERROR INSERT:', error);
+      console.error('[calendar] ERROR DETAILS:', error.message, error.details, error.hint);
+      errorMsg = `Erreur lors de la création de l'événement: ${error.message}`;
+    } else {
+      return Astro.redirect('/calendar');
+    }
   }
 }
 ---
@@ -95,38 +105,12 @@ if (Astro.request.method === 'POST') {
           />
         </div>
 
-        <div class="md:col-span-2 flex flex-col sm:flex-row sm:items-center gap-4">
-          <label class="flex items-center gap-2 cursor-pointer group">
-            <input type="checkbox" id="all_day" name="all_day" checked={all_day}
-              class="w-4 h-4 rounded border-rift-700 bg-rift-950 text-accent-spirit focus:ring-accent-spirit/30 cursor-pointer"
-            />
-            <span class="text-sm font-medium text-rift-300 group-hover:text-rift-100 transition-colors">Événement toute la journée</span>
-          </label>
-          <div id="all_day_time_container" class="hidden items-center gap-2 animate-fade-in bg-rift-950/50 p-1.5 rounded-lg border border-rift-800">
-              <span class="text-xs text-rift-400 font-medium ml-1">Lancement :</span>
-              <input type="time" id="all_day_time" class="bg-rift-900 border border-rift-700 rounded md:rounded-lg px-2 py-1 text-xs text-rift-100 focus:outline-none focus:border-accent-spirit/50" />
-          </div>
-        </div>
-
-        <div>
-          <DateTimePicker 
-            client:load 
-            id="start_date" 
-            name="start_date" 
-            label="Date de début"
-            initialDate={start_date} 
-          />
-        </div>
-
-        <div>
-          <DateTimePicker 
-            client:load 
-            id="end_date" 
-            name="end_date" 
-            label="Date de fin (optionnelle)"
-            initialDate={end_date} 
-          />
-        </div>
+        <EventDateFields
+          client:load
+          initialStartDate={start_date}
+          initialEndDate={end_date}
+          initialAllDay={all_day}
+        />
 
         <div>
           <label for="type" class="block text-sm font-medium text-rift-300 mb-2">Type d'événement</label>
@@ -251,74 +235,6 @@ if (Astro.request.method === 'POST') {
 
     uploadBtn?.addEventListener('click', () => fileInput?.click());
 
-    // All Day Sync Logic
-    const allDayCb = document.getElementById('all_day') as HTMLInputElement;
-    const allDayTimeContainer = document.getElementById('all_day_time_container');
-    const allDayTimeInput = document.getElementById('all_day_time') as HTMLInputElement;
-    const startDateInput = document.getElementById('start_date') as HTMLInputElement;
-
-    const updateVisibility = () => {
-        if (allDayCb?.checked) {
-            allDayTimeContainer?.classList.remove('hidden');
-            allDayTimeContainer?.classList.add('flex');
-        } else {
-            allDayTimeContainer?.classList.add('hidden');
-            allDayTimeContainer?.classList.remove('flex');
-            if (allDayTimeInput) {
-               allDayTimeInput.value = '00:00';
-               syncTimeToStartDate('00:00');
-            }
-        }
-    };
-
-    const syncTimeToStartDate = (timeStr: string) => {
-        if (!startDateInput) return;
-        const iso = startDateInput.value;
-        if (!iso) return;
-        const d = new Date(iso);
-        if (isNaN(d.getTime())) return;
-        
-        const [h, m] = (timeStr || '00:00').split(':').map(Number);
-        d.setHours(h || 0, m || 0, 0, 0);
-        
-        window.dispatchEvent(new CustomEvent('update-date-start_date', { detail: { date: d.toISOString() } }));
-    };
-
-    const initTimeFromStart = () => {
-       if (!startDateInput) return;
-       const iso = startDateInput.value;
-       if (!iso || !allDayTimeInput) return;
-       const d = new Date(iso);
-       if (!isNaN(d.getTime())) {
-           const h = d.getHours().toString().padStart(2, '0');
-           const m = d.getMinutes().toString().padStart(2, '0');
-           allDayTimeInput.value = `${h}:${m}`;
-       }
-    };
-
-    allDayCb?.addEventListener('change', updateVisibility);
-    allDayTimeInput?.addEventListener('input', (e) => {
-        if (allDayCb?.checked) syncTimeToStartDate((e.target as HTMLInputElement).value);
-    });
-
-    window.addEventListener('date-change-start_date', ((e: CustomEvent) => {
-        if (allDayCb?.checked && e.detail?.date) {
-           const d = new Date(e.detail.date);
-           if (!isNaN(d.getTime()) && allDayTimeInput) {
-               const h = d.getHours().toString().padStart(2, '0');
-               const m = d.getMinutes().toString().padStart(2, '0');
-               allDayTimeInput.value = `${h}:${m}`;
-           }
-        }
-    }) as EventListener);
-
-    // Initialisation
-    setTimeout(() => {
-        initTimeFromStart();
-        if (allDayCb) updateVisibility();
-    }, 100);
-
-
     fileInput?.addEventListener('change', async () => {
       const file = fileInput.files?.[0];
       if (!file) return;
@@ -353,33 +269,6 @@ if (Astro.request.method === 'POST') {
            uploadStatus.className = 'text-xs text-red-400';
         }
       }
-    });
-
-    // Clear form if success query param is present (meaning we just came back from a create)
-    // or if the page is loaded fresh to prevent browser autofill issues
-    window.addEventListener('load', () => {
-      const allDayToggle = document.getElementById('all_day') as HTMLInputElement;
-      const startDateInput = document.getElementById('start_date') as HTMLInputElement;
-      const endDateInput = document.getElementById('end_date') as HTMLInputElement;
-
-      // Removed updateInputs logic as DateTimePicker handles date/time unifiedly.
-      // const updateInputs = () => { ... }
-      // allDayToggle?.addEventListener('change', updateInputs);
-
-      const form = document.querySelector('form');
-      if (form && !window.location.search.includes('error')) {
-        // We don't want to clear if there was an error being displayed
-        // but for a fresh "New" page, let's be safe
-      }
-    });
-
-    // Auto-sync End Date with Start Date
-    window.addEventListener('date-change-start_date', (e: any) => {
-        const newDate = e.detail?.date;
-        if (newDate) {
-           // Dispatch update to end_date component
-           window.dispatchEvent(new CustomEvent('update-date-end_date', { detail: { date: newDate } }));
-        }
     });
   </script>
 </AdminLayout>

@@ -26,20 +26,24 @@ const sampleErrata =
   (errataSets.radiance || [])[0];
 const ruleChapters = (coreRulesFr.chapters || []).slice(0, 4);
 
-// Next 3 upcoming calendar events
+// Next 3 upcoming calendar events (fetch with 1-day UTC buffer so Paris 00:00 events aren't dropped)
 const todayParisYMD = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+const yesterdayUtc = new Date(Date.now() - 86400000).toISOString();
 const showSnow = todayParisYMD < '2027-01-01';
 const { data: rawUpcoming } = await supabase
   .from('calendar_events')
   .select('id, title, start_date, end_date, location, country, image_url, image_position')
-  .gte('start_date', todayParisYMD + 'T00:00:00')
+  .gte('start_date', yesterdayUtc)
   .order('start_date', { ascending: true })
-  .limit(3);
+  .limit(10);
 
-const upcomingEvents = (rawUpcoming || []).map((e) => ({
-  ...e,
-  image_url: proxyUrl(e.image_url),
-}));
+const upcomingEvents = (rawUpcoming || [])
+  .filter((e) => new Date(e.end_date || e.start_date).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }) >= todayParisYMD)
+  .slice(0, 3)
+  .map((e) => ({
+    ...e,
+    image_url: proxyUrl(e.image_url),
+  }));
 ---
 
 <MainLayout 

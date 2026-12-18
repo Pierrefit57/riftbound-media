@@ -17,8 +17,11 @@ Astro.response.headers.set('Vercel-CDN-Cache-Control', 'no-store');
 Astro.response.headers.set('Pragma', 'no-cache');
 Astro.response.headers.set('Expires', '0');
 
+const todayParisYMD = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+const yesterdayUtc = new Date(Date.now() - 86400000).toISOString();
+
 // 1. Articles Stats (lightweight count queries)
-const [{ count: totalCount }, { count: pubCount }, { data: recentDrafts }, { data: upcomingEvents }] = await Promise.all([
+const [{ count: totalCount }, { count: pubCount }, { data: recentDrafts }, { data: rawUpcomingEvents }] = await Promise.all([
   supabase.from('articles').select('id', { count: 'exact', head: true }),
   supabase.from('articles').select('id', { count: 'exact', head: true }).eq('published', true),
   supabase
@@ -29,11 +32,15 @@ const [{ count: totalCount }, { count: pubCount }, { data: recentDrafts }, { dat
     .limit(4),
   supabase
     .from('calendar_events')
-    .select('id, title, start_date, type')
-    .gte('start_date', new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }) + 'T00:00:00')
+    .select('id, title, start_date, end_date, type')
+    .gte('start_date', yesterdayUtc)
     .order('start_date', { ascending: true })
-    .limit(4),
+    .limit(10),
 ]);
+
+const upcomingEvents = (rawUpcomingEvents || [])
+  .filter((e) => new Date(e.end_date || e.start_date).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }) >= todayParisYMD)
+  .slice(0, 4);
 
 const totalArticles = totalCount || 0;
 const publishedCount = pubCount || 0;
