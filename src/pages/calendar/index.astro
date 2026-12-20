@@ -30,23 +30,45 @@ const upcomingEvents = calendarEvents
   })
   .slice(0, 6);
 
+const normalizeCountryCode = (country: string | null | undefined) => {
+  if (!country) return undefined;
+  const c = country.trim().toUpperCase();
+  if (c === 'UK') return 'GB';
+  if (c === 'USA') return 'US';
+  return c;
+};
+
 const eventsJsonLd = upcomingEvents.length > 0 ? {
   "@context": "https://schema.org",
   "@type": "ItemList",
-  "itemListElement": upcomingEvents.map((e, idx) => ({
-    "@type": "ListItem",
-    "position": idx + 1,
-    "item": {
-      "@type": "Event",
-      "name": e.title,
-      "startDate": e.start_date,
-      ...(e.end_date ? { "endDate": e.end_date } : {}),
-      ...(e.description ? { "description": e.description } : {}),
-      ...(e.location ? { "location": { "@type": "Place", "name": e.location } } : {}),
-      ...(e.image_url ? { "image": e.image_url } : {}),
-      "url": `https://www.riftbound-media.fr/calendar?event=${e.id}`
-    }
-  }))
+  "itemListElement": upcomingEvents.map((e, idx) => {
+    const addressCountry = normalizeCountryCode(e.country);
+    return {
+      "@type": "ListItem",
+      "position": idx + 1,
+      "item": {
+        "@type": "Event",
+        "name": e.title,
+        "eventStatus": "https://schema.org/EventScheduled",
+        "startDate": e.start_date,
+        ...(e.end_date ? { "endDate": e.end_date } : {}),
+        ...(e.description ? { "description": e.description } : {}),
+        ...(e.location ? {
+          "location": {
+            "@type": "Place",
+            "name": e.location,
+            "address": {
+              "@type": "PostalAddress",
+              "addressLocality": e.location,
+              ...(addressCountry ? { "addressCountry": addressCountry } : {})
+            }
+          }
+        } : {}),
+        ...(e.image_url ? { "image": e.image_url } : {}),
+        "url": `https://www.riftbound-media.fr/calendar?event=${e.id}`
+      }
+    };
+  })
 } : null;
 ---
 
