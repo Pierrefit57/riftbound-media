@@ -3,17 +3,18 @@ export const prerender = false;
 
 import MainLayout from '../../layouts/MainLayout.astro';
 import CalendarView from '../../components/CalendarView.tsx';
-import { supabase } from '../../lib/supabase';
 import { proxyUrl } from '../../lib/proxy';
+import { getCachedCalendarEvents } from '../../lib/calendarCache';
+import { loadGameSets } from '../../lib/gameSets';
 
 // Cache navigateur uniquement (pas de cache CDN public pour éviter les conflits de session)
 Astro.response.headers.set('Cache-Control', 'private, max-age=60');
 
-// Récupérer tous les événements (on pourrait filtrer, mais le composant gère le tri par mois)
-const { data: events, error } = await supabase
-  .from('calendar_events')
-  .select('id, title, description, start_date, end_date, location, image_url, url, country, all_day, image_position, type')
-  .order('start_date', { ascending: true });
+// Récupérer tous les événements publics (avec cache mémoire serveur 60s)
+const [{ data: events, error }, gameSets] = await Promise.all([
+  getCachedCalendarEvents(),
+  loadGameSets(),
+]);
 
 const calendarEvents = (events || []).map(e => ({
   ...e,
@@ -108,7 +109,7 @@ const eventsJsonLd = upcomingEvents.length > 0 ? {
       )}
 
       <!-- Interactive Calendar Component -->
-      <CalendarView client:only="react" initialEvents={calendarEvents} currentUser={user} />
+      <CalendarView client:only="react" initialEvents={calendarEvents} currentUser={user} gameSets={gameSets} />
 
       <!-- Subscribe & RSS buttons -->
       <div class="flex items-center justify-end gap-3 mt-8 flex-wrap">

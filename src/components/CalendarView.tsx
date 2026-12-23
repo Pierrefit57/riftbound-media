@@ -1,5 +1,6 @@
 // Final UI Sync - Vibrant Green Alerts & Twitch Logic
 import React, { useState, useMemo } from 'react';
+import type { GameSet } from '../lib/gameSets';
 
 interface CalendarEvent {
     id: string;
@@ -20,9 +21,29 @@ interface CalendarEvent {
 interface Props {
     initialEvents: CalendarEvent[];
     currentUser?: { id: string; email?: string };
+    gameSets?: GameSet[];
 }
 
-const CalendarView: React.FC<Props> = ({ initialEvents, currentUser }) => {
+const CalendarView: React.FC<Props> = ({ initialEvents, currentUser, gameSets = [] }) => {
+    const sortedSets = useMemo(
+        () => [...gameSets].sort((a, b) => a.release_date.localeCompare(b.release_date)),
+        [gameSets]
+    );
+
+    const getSetForEvent = (startDateIso: string): GameSet | null => {
+        if (!startDateIso || sortedSets.length === 0) return null;
+        const eventYMD = toParisYMD(startDateIso);
+        if (!eventYMD) return null;
+        let matched: GameSet | null = null;
+        for (const s of sortedSets) {
+            if (s.release_date <= eventYMD) {
+                matched = s;
+            } else {
+                break;
+            }
+        }
+        return matched;
+    };
     const getParisDate = () => {
         const d = new Date();
         const parisString = d.toLocaleString('en-US', { timeZone: 'Europe/Paris' });
@@ -479,9 +500,9 @@ const CalendarView: React.FC<Props> = ({ initialEvents, currentUser }) => {
                     </>
                 ) : (
                 /* Split Layout: Compact Mini-Calendar (left) + Visual Event Cards (right) */
-                <div className="grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] gap-6 items-start">
+                <div className="grid grid-cols-1 md:grid-cols-[310px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] gap-6 items-start">
                     {/* Left: Compact Mini-Calendar */}
-                    <div ref={miniCalRef} className="lg:sticky lg:top-24 rounded-2xl bg-rift-800/40 border border-rift-700/50 p-4 sm:p-5 backdrop-blur-sm">
+                    <div ref={miniCalRef} className="w-full max-w-[380px] mx-auto md:max-w-none md:sticky md:top-24 rounded-2xl bg-rift-800/40 border border-rift-700/50 p-4 sm:p-5 backdrop-blur-sm">
                         <div className="grid grid-cols-7 gap-1 mb-2">
                             {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((day, idx) => (
                                 <div key={idx} className="text-center text-[10px] font-bold uppercase tracking-widest text-rift-500 py-1">
@@ -576,6 +597,7 @@ const CalendarView: React.FC<Props> = ({ initialEvents, currentUser }) => {
                                 const monthShort = startDate.toLocaleDateString('fr-FR', { month: 'short', timeZone: 'Europe/Paris' });
                                 const isFollowed = followedEventIds.has(event.id);
                                 const range = eventYmdMap.get(event.id);
+                                const evSet = getSetForEvent(event.start_date);
                                 return (
                                     <button
                                         key={event.id}
@@ -591,9 +613,19 @@ const CalendarView: React.FC<Props> = ({ initialEvents, currentUser }) => {
                                         </div>
 
                                         <div className="min-w-0 flex-1 flex flex-col justify-center gap-1">
-                                            <p className="text-[11px] font-semibold text-accent-spirit">
-                                                {formatCardSchedule(event)}
-                                            </p>
+                                            <div className="flex items-center justify-between gap-2">
+                                                <p className="text-[11px] font-semibold text-accent-spirit">
+                                                    {formatCardSchedule(event)}
+                                                </p>
+                                                {evSet && (
+                                                    <span
+                                                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-rift-900/80 text-rift-300 border border-rift-700/60 shrink-0"
+                                                        title={`${evSet.code} — ${evSet.name}`}
+                                                    >
+                                                        {evSet.name}
+                                                    </span>
+                                                )}
+                                            </div>
                                             <div className="flex items-center gap-2">
                                                 <h3 className="font-display font-bold text-base sm:text-lg text-rift-50 group-hover:text-accent-spirit transition-colors leading-snug">
                                                     {event.title}

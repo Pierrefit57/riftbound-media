@@ -33,37 +33,46 @@ export const onRequest = defineMiddleware(async (context, next) => {
         return next();
     }
 
-    // Gestion de la Session via Supabase SSR
-    const supabaseServer = createAstroServerClient(context);
-    const { data: { session }, error: sessionError } = await supabaseServer.auth.getSession();
+    // Fast-path visiteurs anonymes : éviter d'instancier Supabase SSR si aucun cookie de session n'est présent
+    const rawCookieHeader = context.request.headers.get('cookie') || '';
+    const hasAuthCookie = /\bsb-[a-z0-9-]+-auth-token|\bsb-access-token|\bsb-refresh-token/i.test(rawCookieHeader);
 
-    if (sessionError || !session) {
-        if (sessionError) console.warn('[auth-middleware] Session error:', sessionError.message);
-
+    if (!hasAuthCookie) {
         context.locals.user = null;
         context.locals.profile = null;
-
-        // Nettoyage si on a des restes de cookies mais pas de session valide
-        const segmentedPrefix = 'sb-otbccpoavhfvjpqpzemz-auth-token';
-        if (context.cookies.has(`${segmentedPrefix}.0`) || context.cookies.has('sb-access-token')) {
-            console.log('[auth-middleware] Cleaning up invalid session cookies...');
-            const isProd = import.meta.env.PROD;
-            const domains = [isProd ? '.riftbound-media.fr' : undefined, undefined];
-            const cookiesToClear = ['sb-access-token', 'sb-refresh-token', `${segmentedPrefix}.0`, `${segmentedPrefix}.1`, segmentedPrefix];
-
-            domains.forEach(domain => {
-                cookiesToClear.forEach(name => context.cookies.delete(name, { path: '/', domain }));
-            });
-        }
     } else {
-        // Session valide → attacher user + profil (en parallèle avec next si possible)
-        context.locals.user = session.user;
+        // Gestion de la Session via Supabase SSR
+        const supabaseServer = createAstroServerClient(context);
+        const { data: { session }, error: sessionError } = await supabaseServer.auth.getSession();
 
-        const profile = await getUserProfile(session.user.id);
-        context.locals.profile = profile;
+        if (sessionError || !session) {
+            if (sessionError) console.warn('[auth-middleware] Session error:', sessionError.message);
 
-        if (path === '/') {
-            console.log(`[auth-middleware] Session OK: ${session.user.email} (${profile?.role || 'user'})`);
+            context.locals.user = null;
+            context.locals.profile = null;
+
+            // Nettoyage si on a des restes de cookies mais pas de session valide
+            const segmentedPrefix = 'sb-otbccpoavhfvjpqpzemz-auth-token';
+            if (context.cookies.has(`${segmentedPrefix}.0`) || context.cookies.has('sb-access-token')) {
+                console.log('[auth-middleware] Cleaning up invalid session cookies...');
+                const isProd = import.meta.env.PROD;
+                const domains = [isProd ? '.riftbound-media.fr' : undefined, undefined];
+                const cookiesToClear = ['sb-access-token', 'sb-refresh-token', `${segmentedPrefix}.0`, `${segmentedPrefix}.1`, segmentedPrefix];
+
+                domains.forEach(domain => {
+                    cookiesToClear.forEach(name => context.cookies.delete(name, { path: '/', domain }));
+                });
+            }
+        } else {
+            // Session valide → attacher user + profil
+            context.locals.user = session.user;
+
+            const profile = await getUserProfile(session.user.id);
+            context.locals.profile = profile;
+
+            if (path === '/') {
+                console.log(`[auth-middleware] Session OK: ${session.user.email} (${profile?.role || 'user'})`);
+            }
         }
     }
 

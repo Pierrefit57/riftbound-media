@@ -3,15 +3,16 @@ export const prerender = false;
 
 import MainLayout from '../layouts/MainLayout.astro';
 import WorldEventsMap from '../components/WorldEventsMap.tsx';
-import { supabase } from '../lib/supabase';
 import { proxyUrl } from '../lib/proxy';
+import { getCachedCalendarEvents } from '../lib/calendarCache';
+import { loadGameSets } from '../lib/gameSets';
 
 Astro.response.headers.set('Cache-Control', 'private, max-age=60');
 
-const { data: events, error } = await supabase
-  .from('calendar_events')
-  .select('id, title, description, start_date, end_date, location, image_url, url, country, all_day, image_position, type')
-  .order('start_date', { ascending: true });
+const [{ data: events, error }, gameSets] = await Promise.all([
+  getCachedCalendarEvents(),
+  loadGameSets(),
+]);
 
 const todayParisYMD = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 
@@ -62,7 +63,7 @@ const upcomingEvents = (events || [])
         </div>
       )}
 
-      <WorldEventsMap client:only="react" events={upcomingEvents} />
+      <WorldEventsMap client:only="react" events={upcomingEvents} gameSets={gameSets} />
 
       <!-- Quick link back to calendar -->
       <div class="flex items-center justify-end mt-8">

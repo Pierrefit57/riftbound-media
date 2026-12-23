@@ -33,20 +33,9 @@ const navLinks = [
   { href: '/map', label: 'Carte' },
 ];
 
-import { supabase } from '../lib/supabase';
 import { proxyUrl } from '../lib/proxy';
+import { getCachedOngoingEvent } from '../lib/calendarCache';
 import '../styles/tables.css';
-
-// Détection d'événement en cours pour la notification toast
-// On utilise le fuseau Europe/Paris pour éviter tout décalage UTC
-const now = new Date();
-
-// Obtenir la date "locale" Paris en YYYY-MM-DD
-const parisDateStr = now.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }); // en-CA → YYYY-MM-DD
-const parisYesterday = new Date(now.getTime() - 86400000);
-const parisYesterdayStr = parisYesterday.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
-const parisTomorrow = new Date(now.getTime() + 86400000);
-const parisTomorrowStr = parisTomorrow.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 
 // Convertit n'importe quelle date/chaîne ISO en YYYY-MM-DD sur le fuseau Paris
 const toParisYMD = (dateStringOrDate: string | Date) => {
@@ -62,27 +51,8 @@ const toParisYMD = (dateStringOrDate: string | Date) => {
   }
 };
 
-// Requête avec marge UTC (hier → demain) incluant les événements multi-jours déjà commencés, puis filtrage JS précis
-const { data: activeEvents } = await supabase
-  .from('calendar_events')
-  .select('id, title, start_date, end_date, image_url, image_position')
-  .lte('start_date', parisTomorrowStr + 'T23:59:59Z')
-  .or(`end_date.gte.${parisYesterdayStr}T00:00:00Z,and(end_date.is.null,start_date.gte.${parisYesterdayStr}T00:00:00Z)`);
-
-// Trouver l'événement en cours basé sur la date Paris
-const ongoingEvent = activeEvents
-  ?.filter(event => {
-    if (!event.start_date) return false;
-    const startDate = toParisYMD(event.start_date);
-    const endDate = event.end_date ? toParisYMD(event.end_date) : startDate;
-    return parisDateStr >= startDate && parisDateStr <= endDate;
-  })
-  // Prioriser les événements qui commencent aujourd'hui (vs multi-jours en cours)
-  .sort((a, b) => {
-    const aStartsToday = toParisYMD(a.start_date) === parisDateStr ? 0 : 1;
-    const bStartsToday = toParisYMD(b.start_date) === parisDateStr ? 0 : 1;
-    return aStartsToday - bStartsToday;
-  })[0] ?? null;
+// Événement en cours (mis en cache mémoire serveur 2 min pour éviter une requête Supabase sur chaque page)
+const ongoingEvent = await getCachedOngoingEvent();
 
 const getOngoingMeta = (event: { start_date: string; end_date?: string | null }) => {
   const startYMD = toParisYMD(event.start_date);

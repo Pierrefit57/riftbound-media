@@ -4,6 +4,7 @@ export const prerender = false;
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import EventDateFields from '../../../components/admin/EventDateFields';
 import { createServiceClient } from '../../../lib/supabase';
+import { invalidateCalendarCache } from '../../../lib/calendarCache';
 
 const { id } = Astro.params;
 let errorMsg = '';
@@ -71,6 +72,7 @@ if (Astro.request.method === 'POST') {
       console.error('[calendar] ERROR DETAILS:', error.message, error.details, error.hint);
       errorMsg = `Erreur lors de la mise à jour de l'événement: ${error.message}`;
     } else {
+      invalidateCalendarCache();
       return Astro.redirect(`/admin/calendar?success=updated`);
     }
   }

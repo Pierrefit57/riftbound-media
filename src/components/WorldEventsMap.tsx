@@ -12,6 +12,8 @@ import {
   getCountryNameFr,
 } from '../lib/worldGeo';
 
+import type { GameSet } from '../lib/gameSets';
+
 export interface MapEvent {
   id: string;
   title: string;
@@ -29,6 +31,7 @@ export interface MapEvent {
 
 interface Props {
   events: MapEvent[];
+  gameSets?: GameSet[];
 }
 
 type RegionKey = 'world' | 'europe' | 'americas' | 'apac';
@@ -249,6 +252,22 @@ function getFlagUrl(iso2: string): string {
   return `https://flagcdn.com/w40/${iso2.toLowerCase()}.png`;
 }
 
+function getSetForEvent(startDateIso: string, sets: GameSet[]): GameSet | null {
+  if (!startDateIso || sets.length === 0) return null;
+  const d = new Date(startDateIso);
+  if (isNaN(d.getTime())) return null;
+  const eventYMD = d.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+  let matched: GameSet | null = null;
+  for (const s of sets) {
+    if (s.release_date <= eventYMD) {
+      matched = s;
+    } else {
+      break;
+    }
+  }
+  return matched;
+}
+
 interface PinCluster {
   key: string;
   iso2: string;
@@ -259,7 +278,11 @@ interface PinCluster {
   tier: Exclude<TierKey, 'all'>;
 }
 
-const WorldEventsMap: React.FC<Props> = ({ events }) => {
+const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
+  const sortedSets = useMemo(
+    () => [...gameSets].sort((a, b) => a.release_date.localeCompare(b.release_date)),
+    [gameSets]
+  );
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
   const [modalEvents, setModalEvents] = useState<MapEvent[]>([]);
   const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
@@ -1672,6 +1695,7 @@ const WorldEventsMap: React.FC<Props> = ({ events }) => {
               panelEvents.map((ev) => {
                 const badge = getTierShortBadge(ev);
                 const countryName = getCountryNameFr(ev.iso2);
+                const evSet = getSetForEvent(ev.start_date, sortedSets);
                 const pinKey = eventPinKeyMap.get(ev.id) || null;
                 const isSelectedEv = modalEvents.some((m) => m.id === ev.id);
                 const isPinHovered = pinKey !== null && hoveredPinKey === pinKey;
@@ -1710,15 +1734,23 @@ const WorldEventsMap: React.FC<Props> = ({ events }) => {
 
                     {/* Details */}
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
                         <span
-                          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border ${badge.className}`}
+                          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border shrink-0 ${badge.className}`}
                         >
                           {badge.label}
                         </span>
                         <span className="text-[11px] text-rift-400 tabular-nums truncate">
                           {formatDateRange(ev.start_date, ev.end_date)}
                         </span>
+                        {evSet && (
+                          <span
+                            className="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-rift-800/80 text-rift-300 border border-rift-700/60 shrink-0"
+                            title={`${evSet.code} — ${evSet.name}`}
+                          >
+                            {evSet.name}
+                          </span>
+                        )}
                       </div>
 
                       <h3 className="text-sm font-medium text-rift-50 group-hover:text-accent-spirit transition-colors truncate">
@@ -1840,6 +1872,7 @@ const WorldEventsMap: React.FC<Props> = ({ events }) => {
               {modalEvents.map((ev, idx) => {
                 const evIso2 = normalizeCountryCode(ev.country);
                 const evCountryName = evIso2 ? getCountryNameFr(evIso2) : null;
+                const evSet = getSetForEvent(ev.start_date, sortedSets);
                 const badge = getTierShortBadge(ev);
 
                 return (
@@ -1878,7 +1911,7 @@ const WorldEventsMap: React.FC<Props> = ({ events }) => {
                       )}
 
                       {/* Badges anchored bottom-left of cover */}
-                      <div className="absolute bottom-3 left-5 flex items-center gap-2">
+                      <div className="absolute bottom-3 left-5 right-5 flex items-center gap-2 flex-wrap">
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${badge.className}`}
                         >
@@ -1892,6 +1925,11 @@ const WorldEventsMap: React.FC<Props> = ({ events }) => {
                               className="w-3.5 h-2.5 rounded-[2px] object-cover"
                             />
                             {evCountryName || evIso2}
+                          </span>
+                        )}
+                        {evSet && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-rift-950/80 text-rift-200 border border-rift-700/60">
+                            {evSet.code !== evSet.name ? `${evSet.code} · ${evSet.name}` : evSet.name}
                           </span>
                         )}
                       </div>

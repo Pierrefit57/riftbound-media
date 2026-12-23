@@ -4,6 +4,7 @@ export const prerender = false;
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import EventDateFields from '../../../components/admin/EventDateFields';
 import { createServiceClient } from '../../../lib/supabase';
+import { invalidateCalendarCache } from '../../../lib/calendarCache';
 
 let errorMsg = '';
 let title = '';
@@ -73,6 +74,7 @@ if (Astro.request.method === 'POST') {
       console.error('[calendar] ERROR DETAILS:', error.message, error.details, error.hint);
       errorMsg = `Erreur lors de la création de l'événement: ${error.message}`;
     } else {
+      invalidateCalendarCache();
       return Astro.redirect('/calendar');
     }
   }
