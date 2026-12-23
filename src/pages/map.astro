@@ -1,0 +1,97 @@
+---
+export const prerender = false;
+
+import MainLayout from '../layouts/MainLayout.astro';
+import WorldEventsMap from '../components/WorldEventsMap.tsx';
+import { supabase } from '../lib/supabase';
+import { proxyUrl } from '../lib/proxy';
+
+Astro.response.headers.set('Cache-Control', 'private, max-age=60');
+
+const { data: events, error } = await supabase
+  .from('calendar_events')
+  .select('id, title, description, start_date, end_date, location, image_url, url, country, all_day, image_position, type')
+  .order('start_date', { ascending: true });
+
+const todayParisYMD = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+
+const upcomingEvents = (events || [])
+  .filter((e) => {
+    const ref = e.end_date || e.start_date;
+    if (!ref) return false;
+    return new Date(ref).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }) >= todayParisYMD;
+  })
+  .map((e) => ({
+    ...e,
+    image_url: proxyUrl(e.image_url),
+  }));
+---
+
+<MainLayout
+  title="Carte des événements"
+  description="Carte interactive des futurs tournois et événements Riftbound TCG à travers le monde."
+>
+  <div class="relative pt-16 pb-24 overflow-x-clip">
+    <!-- Radiance Shading Background -->
+    <div
+      class="absolute inset-x-0 top-0 h-[500px] pointer-events-none z-0"
+      style="background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124,140,228,0.30), transparent);"
+    ></div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
+      <div class="text-center mb-12">
+        <div class="flex items-center justify-center gap-4 mb-4 animate-fade-in">
+          <div class="h-px w-12 bg-gradient-to-r from-transparent to-[#7c8ce4]/50"></div>
+          <span class="text-[#7c8ce4] text-xs font-display tracking-[0.3em] uppercase">Circuit</span>
+          <div class="h-px w-12 bg-gradient-to-l from-transparent to-[#7c8ce4]/50"></div>
+        </div>
+
+        <h1 class="text-3xl md:text-4xl font-display font-bold text-rift-50 tracking-tight mb-4">
+          Carte des événements
+        </h1>
+
+        <p class="text-rift-300 max-w-xl mx-auto leading-relaxed text-balance text-sm">
+          Explorez les prochains tournois et rendez-vous Riftbound à travers le monde. Cliquez sur un pays pour zoomer et découvrir le programme.
+        </p>
+      </div>
+
+      {error && (
+        <div class="max-w-2xl mx-auto p-6 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-center mb-12">
+          <p class="font-bold mb-2">Oups ! Impossible de charger les événements.</p>
+          <p class="text-sm opacity-80">{error.message}</p>
+        </div>
+      )}
+
+      <WorldEventsMap client:only="react" events={upcomingEvents} />
+
+      <!-- Quick link back to calendar -->
+      <div class="flex items-center justify-end mt-8">
+        <a
+          href="/calendar"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-rift-700/50 text-xs font-medium text-rift-400 hover:text-accent-spirit hover:border-accent-spirit/40 transition-all duration-300 group"
+        >
+          <span>Voir la vue calendrier</span>
+          <svg class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </a>
+      </div>
+    </div>
+  </div>
+</MainLayout>
+
+<style is:global>
+  .map-panel-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .map-panel-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .map-panel-scroll::-webkit-scrollbar-thumb {
+    background: rgba(51, 78, 104, 0.55);
+    border-radius: 9999px;
+  }
+  .map-panel-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(98, 125, 152, 0.75);
+  }
+</style>
