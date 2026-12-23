@@ -507,15 +507,17 @@ const ongoingMeta = ongoingEvent ? getOngoingMeta(ongoingEvent) : null;
                   Admin
                 </a>
               )}
-              
-              <!-- Mon Compte Button -->
-              <a href="/account" class="px-3 py-1 rounded-full bg-rift-800 text-rift-50 text-xs font-semibold whitespace-nowrap hover:bg-rift-700 transition-colors border border-rift-700">
-                Compte
-              </a>
 
-              <!-- User Info Block -->
-              <a href="/account" class="flex items-center gap-3 pl-2 lg:pl-3 border-l border-rift-700/50 group">
-                <div class="text-right hidden xl:block">
+              <!-- User Info Block (links directly to /account) -->
+              <a
+                href="/account"
+                title="Mon compte"
+                class:list={[
+                  'flex items-center gap-2.5 group',
+                  profile && ['admin', 'editor'].includes(profile.role) && 'pl-2 lg:pl-3 border-l border-rift-700/50',
+                ]}
+              >
+                <div class="text-right hidden lg:block">
                   <p class="text-sm font-display font-bold text-rift-50 group-hover:text-accent-spirit transition-colors">{profile?.username}</p>
                 </div>
                 {profile?.avatar_url ? (
@@ -598,24 +600,29 @@ const ongoingMeta = ongoingEvent ? getOngoingMeta(ongoingEvent) : null;
 
           {user ? (
             <div class="space-y-1 pt-1">
-              <div class="px-4 py-2 flex items-center gap-3 mb-2">
-                {profile?.avatar_url ? (
-                  <img src={profile.avatar_url} alt="Avatar" class="w-9 h-9 rounded-full object-cover" />
-                ) : (
-                  <div class="w-9 h-9 rounded-full bg-gradient-to-br from-accent-spirit to-accent-sakura flex items-center justify-center text-sm font-bold text-white">
-                    {profile?.username?.charAt(0)?.toUpperCase() || '?'}
-                  </div>
-                )}
-                <span class="text-sm font-bold text-rift-50">{profile?.username}</span>
-              </div>
+              <a
+                href="/account"
+                class="px-4 py-2.5 rounded-xl flex items-center justify-between gap-3 mb-1 hover:bg-rift-800/60 transition-all duration-200 group"
+              >
+                <div class="flex items-center gap-3 min-w-0">
+                  {profile?.avatar_url ? (
+                    <img src={profile.avatar_url} alt="Avatar" class="w-9 h-9 rounded-full object-cover shrink-0" />
+                  ) : (
+                    <div class="w-9 h-9 rounded-full bg-gradient-to-br from-accent-spirit to-accent-sakura flex items-center justify-center text-sm font-bold text-white shrink-0">
+                      {profile?.username?.charAt(0)?.toUpperCase() || '?'}
+                    </div>
+                  )}
+                  <span class="text-sm font-bold text-rift-50 group-hover:text-accent-spirit transition-colors truncate">{profile?.username}</span>
+                </div>
+                <svg class="w-4 h-4 text-rift-400 group-hover:text-accent-spirit shrink-0 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </a>
               {profile && ['admin', 'editor'].includes(profile.role) && (
                 <a href="/admin" class="block px-4 py-2.5 rounded-xl text-sm font-medium text-rift-200 hover:text-accent-spirit hover:bg-rift-800/60 transition-all duration-200">
                   Panel Admin
                 </a>
               )}
-              <a href="/account" class="block px-4 py-2.5 rounded-xl text-sm font-medium text-rift-200 hover:text-accent-spirit hover:bg-rift-800/60 transition-all duration-200">
-                Compte
-              </a>
               <button 
                 id="mobile-logout-btn" 
                 class="block w-full text-left px-4 py-2.5 text-sm font-medium text-rift-400 hover:text-red-400 transition-colors duration-200"
