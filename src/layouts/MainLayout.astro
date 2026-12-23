@@ -13,14 +13,14 @@ interface Props {
 const { 
   title, 
   description = "Votre source francophone pour l'univers Riftbound. Actualités, tournois, règles et communauté.",
-  image = "/og/home.jpg",
+  image = "/og/home.jpg?v=2",
   canonicalURL = new URL(Astro.url.pathname, Astro.site),
   type = 'website',
   petalMode = 'full', 
   petals = false,
   noindex = false,
 } = Astro.props;
-const resolvedImage = image || '/og/home.jpg';
+const resolvedImage = image || '/og/home.jpg?v=2';
 const isLocalOgBanner = resolvedImage.startsWith('/og/');
 const currentPath = Astro.url.pathname;
 const user = Astro.locals.user;
