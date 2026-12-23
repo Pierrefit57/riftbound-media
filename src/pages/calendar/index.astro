@@ -71,11 +71,35 @@ const eventsJsonLd = upcomingEvents.length > 0 ? {
     };
   })
 } : null;
+const requestedEventId = Astro.url.searchParams.get('event');
+const focusedEvent = requestedEventId
+  ? calendarEvents.find((e) => String(e.id) === requestedEventId) || null
+  : null;
+
+const pageTitle = focusedEvent ? focusedEvent.title : 'Calendrier';
+const pageDescription = focusedEvent
+  ? [
+      focusedEvent.start_date
+        ? new Date(focusedEvent.start_date).toLocaleDateString('fr-FR', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'Europe/Paris',
+          })
+        : null,
+      focusedEvent.location || null,
+      focusedEvent.description?.trim() || null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  : "Calendrier des tournois, sorties d'extensions et événements officiels et communautaires Riftbound TCG en France et à l'international.";
+const pageImage = focusedEvent?.image_url || '/og/calendar.jpg';
 ---
 
 <MainLayout
-  title="Calendrier"
-  description="Calendrier des tournois, sorties d'extensions et événements officiels et communautaires Riftbound TCG en France et à l'international."
+  title={pageTitle}
+  description={pageDescription}
+  image={pageImage}
 >
   {eventsJsonLd && <script type="application/ld+json" set:html={JSON.stringify(eventsJsonLd)} />}
   <div class="relative pt-16 pb-24 overflow-x-clip">

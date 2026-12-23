@@ -13,14 +13,15 @@ interface Props {
 const { 
   title, 
   description = "Votre source francophone pour l'univers Riftbound. Actualités, tournois, règles et communauté.",
-  image = "/riftbound-logo.png?v=2",
+  image = "/og/home.jpg",
   canonicalURL = new URL(Astro.url.pathname, Astro.site),
   type = 'website',
   petalMode = 'full', 
   petals = false,
   noindex = false,
 } = Astro.props;
-const resolvedImage = image || '/riftbound-logo.png?v=2';
+const resolvedImage = image || '/og/home.jpg';
+const isLocalOgBanner = resolvedImage.startsWith('/og/');
 const currentPath = Astro.url.pathname;
 const user = Astro.locals.user;
 const profile = Astro.locals.profile;
@@ -120,12 +121,19 @@ const ongoingMeta = ongoingEvent ? getOngoingMeta(ongoingEvent) : null;
     <link rel="alternate" type="application/rss+xml" title="Riftbound Media — Actualités" href="/rss.xml" />
 
     <!-- Open Graph / Facebook -->
+    <meta name="theme-color" content="#E9870F" />
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content="Riftbound Media" />
     <meta property="og:url" content={canonicalURL} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={new URL(resolvedImage, Astro.site || Astro.url)} />
+    {isLocalOgBanner && (
+      <>
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+      </>
+    )}
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />

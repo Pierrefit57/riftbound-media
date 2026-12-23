@@ -134,7 +134,7 @@ const tabMeta: Record<string, { title: string; description: string }> = {
 const meta = tabMeta[activeTab];
 ---
 
-<MainLayout title={meta.title} description={meta.description} petalMode="sides">
+<MainLayout title={meta.title} description={meta.description} image="/og/rules.jpg" petalMode="sides">
   {activeTab === 'errata' && (
     <!-- JSON-LD FAQ Schema for Errata -->
     <script type="application/ld+json" is:inline set:html={JSON.stringify({
