@@ -25,7 +25,8 @@ export const GET: APIRoute = async () => {
     { url: '/calendar',        priority: '0.8', changefreq: 'daily',   lastmod: today },
     { url: '/partners',        priority: '0.4', changefreq: 'monthly', lastmod: today },
     { url: '/contact',         priority: '0.3', changefreq: 'monthly', lastmod: today },
-    { url: '/mentions-legales', priority: '0.2', changefreq: 'yearly', lastmod: today },
+    { url: '/mentions-legales',            priority: '0.2', changefreq: 'yearly',  lastmod: today },
+    { url: '/politique-de-confidentialite', priority: '0.2', changefreq: 'yearly',  lastmod: today },
   ];
 
   const staticEntries = staticPages.map(p => `  <url>

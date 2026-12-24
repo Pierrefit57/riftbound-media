@@ -1,0 +1,180 @@
+---
+export const prerender = false;
+
+import MainLayout from '../layouts/MainLayout.astro';
+
+const lastUpdate = "24 décembre 2026";
+---
+
+<MainLayout
+  title="Politique de Confidentialité"
+  description="Politique de confidentialité et protection des données personnelles (RGPD) du site communautaire Riftbound Media."
+>
+  <div class="relative pt-16 pb-24 overflow-hidden">
+    <!-- Radiance Shading Background -->
+    <div class="absolute inset-x-0 top-0 h-[500px] pointer-events-none z-0" style="background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124,140,228,0.30), transparent);"></div>
+
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 relative z-10">
+
+      <div class="text-center mb-12">
+        <div class="flex items-center justify-center gap-4 mb-4">
+          <div class="h-px w-12 bg-gradient-to-r from-transparent to-[#7c8ce4]/50"></div>
+          <span class="text-[#7c8ce4] text-xs font-display tracking-[0.3em] uppercase">Protection des données</span>
+          <div class="h-px w-12 bg-gradient-to-l from-transparent to-[#7c8ce4]/50"></div>
+        </div>
+        <h1 class="text-3xl md:text-4xl font-display font-bold text-rift-50 tracking-tight mb-3">
+          Politique de Confidentialité
+        </h1>
+        <p class="text-rift-400 text-sm">Dernière mise à jour : {lastUpdate}</p>
+      </div>
+
+      <div class="prose prose-invert prose-rift max-w-none space-y-10 text-rift-200 leading-relaxed">
+
+        <section>
+          <h2 class="text-xl md:text-2xl font-display font-bold text-white flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-rift-800 border border-rift-700 flex items-center justify-center text-[#7c8ce4] text-sm shrink-0">1</span>
+            Responsable du traitement
+          </h2>
+          <div class="mt-4 space-y-3">
+            <p>
+              La présente Politique de Confidentialité explique comment <strong class="text-rift-50">Riftbound Media</strong>
+              (<a href="https://www.riftbound-media.fr" class="text-accent-spirit hover:underline">https://www.riftbound-media.fr</a>),
+              édité à titre personnel et non commercial par <strong class="text-rift-50">Pierre Z.</strong>, collecte, utilise et protège
+              vos données personnelles conformément au Règlement Général sur la Protection des Données (RGPD — Règlement UE 2016/679)
+              et à la loi Informatique et Libertés.
+            </p>
+            <p>
+              Pour toute question relative à vos données personnelles, vous pouvez nous contacter à :
+              <a href="mailto:contact@riftbound-media.fr" class="text-accent-spirit hover:underline font-medium">contact@riftbound-media.fr</a>.
+            </p>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-xl md:text-2xl font-display font-bold text-white flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-rift-800 border border-rift-700 flex items-center justify-center text-[#7c8ce4] text-sm shrink-0">2</span>
+            Données collectées et finalités
+          </h2>
+          <div class="mt-4 space-y-4">
+            <p>Nous ne collectons que les données strictement nécessaires au fonctionnement du site :</p>
+            <ul class="list-disc pl-6 space-y-2.5">
+              <li>
+                <strong class="text-rift-50">Création et gestion de compte :</strong> adresse e-mail, nom d'utilisateur, mot de passe chiffré (ou identifiant OAuth si vous choisissez la connexion via Discord) et photo de profil facultative.
+                <br /><span class="text-sm text-rift-400">Base légale : exécution du service demandé (art. 6.1.b du RGPD).</span>
+              </li>
+              <li>
+                <strong class="text-rift-50">Alertes calendrier :</strong> liste des événements que vous choisissez de suivre afin de vous envoyer des notifications par e-mail avant leur début.
+                <br /><span class="text-sm text-rift-400">Base légale : consentement (art. 6.1.a du RGPD), révocable en un clic sur le calendrier.</span>
+              </li>
+              <li>
+                <strong class="text-rift-50">Formulaires Contact & Devenir partenaire :</strong> nom, adresse e-mail, organisation (facultative) et contenu de votre message, utilisés uniquement pour vous répondre.
+                <br /><span class="text-sm text-rift-400">Base légale : intérêt légitime à répondre à vos demandes (art. 6.1.f du RGPD).</span>
+              </li>
+              <li>
+                <strong class="text-rift-50">Mesure d'audience anonymisée :</strong> statistiques de fréquentation agrégées (pages vues, provenance, type d'appareil) via <strong class="text-rift-50">Umami</strong>, sans cookie, sans profilage et sans identification personnelle.
+              </li>
+            </ul>
+            <div class="p-4 rounded-xl bg-rift-800/50 border border-rift-700/50 text-sm">
+              <strong class="text-rift-50">Aucune revente de données :</strong> vos données ne sont jamais vendues, louées ni partagées à des fins publicitaires ou commerciales.
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-xl md:text-2xl font-display font-bold text-white flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-rift-800 border border-rift-700 flex items-center justify-center text-[#7c8ce4] text-sm shrink-0">3</span>
+            Cookies et traceurs
+          </h2>
+          <div class="mt-4 space-y-3">
+            <p>
+              Riftbound Media utilise uniquement des <strong class="text-rift-50">cookies techniques strictement nécessaires</strong> :
+            </p>
+            <ul class="list-disc pl-6 space-y-2">
+              <li><strong class="text-rift-50">Cookies de session (Supabase Auth) :</strong> utilisés uniquement lorsque vous vous connectez à votre compte pour maintenir votre session sécurisée (<code class="text-xs bg-rift-800 px-1.5 py-0.5 rounded">HttpOnly</code>).</li>
+              <li><strong class="text-rift-50">Préférences d'interface :</strong> mémorisation de vos préférences d'affichage (ex. mise en page du calendrier).</li>
+            </ul>
+            <p>
+              Le site ne dépose <strong class="text-rift-50">aucun cookie publicitaire</strong> et aucun traceur tiers de suivi comportemental. Notre outil de statistiques (<strong class="text-rift-50">Umami</strong>) fonctionne entièrement sans cookies.
+            </p>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-xl md:text-2xl font-display font-bold text-white flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-rift-800 border border-rift-700 flex items-center justify-center text-[#7c8ce4] text-sm shrink-0">4</span>
+            Sous-traitants et transferts de données
+          </h2>
+          <div class="mt-4 space-y-3">
+            <p>Pour assurer le fonctionnement technique du site, certaines données transitent par nos prestataires techniques :</p>
+            <ul class="list-disc pl-6 space-y-2">
+              <li><strong class="text-rift-50">Vercel Inc.</strong> (États-Unis) — Hébergement et diffusion du site web.</li>
+              <li><strong class="text-rift-50">Supabase Inc.</strong> — Base de données, authentification des comptes et stockage des images.</li>
+              <li><strong class="text-rift-50">IONOS SARL</strong> (France / UE) — Gestion du nom de domaine et de la messagerie <code class="text-xs bg-rift-800 px-1.5 py-0.5 rounded">contact@riftbound-media.fr</code>.</li>
+              <li><strong class="text-rift-50">Resend Inc.</strong> (États-Unis) — Envoi des e-mails transactionnels (confirmation de compte, alertes calendrier, formulaires).</li>
+              <li><strong class="text-rift-50">Umami Software</strong> — Mesure d'audience anonymisée sans cookies.</li>
+              <li><strong class="text-rift-50">Discord Inc.</strong> — Uniquement si vous choisissez volontairement l'authentification via Discord.</li>
+            </ul>
+            <p class="text-sm text-rift-400">
+              Lorsque des prestataires sont situés hors de l'Union européenne (notamment aux États-Unis), les transferts sont encadrés par les mécanismes légaux prévus par le RGPD (Clauses Contractuelles Types / Data Privacy Framework).
+            </p>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-xl md:text-2xl font-display font-bold text-white flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-rift-800 border border-rift-700 flex items-center justify-center text-[#7c8ce4] text-sm shrink-0">5</span>
+            Durée de conservation
+          </h2>
+          <div class="mt-4 space-y-2">
+            <ul class="list-disc pl-6 space-y-2">
+              <li><strong class="text-rift-50">Données de compte et alertes calendrier :</strong> conservées tant que votre compte reste actif, puis supprimées sous 30 jours maximum après une demande de suppression.</li>
+              <li><strong class="text-rift-50">Messages issus des formulaires (Contact / Partenariat) :</strong> conservés le temps nécessaire au traitement de votre demande (et au maximum 12 mois après le dernier échange).</li>
+            </ul>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-xl md:text-2xl font-display font-bold text-white flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-rift-800 border border-rift-700 flex items-center justify-center text-[#7c8ce4] text-sm shrink-0">6</span>
+            Vos droits (RGPD)
+          </h2>
+          <div class="mt-4 space-y-3">
+            <p>Conformément au RGPD, vous disposez des droits suivants sur vos données personnelles :</p>
+            <ul class="list-disc pl-6 space-y-1.5">
+              <li><strong class="text-rift-50">Droit d'accès</strong> et d'obtenir une copie de vos données ;</li>
+              <li><strong class="text-rift-50">Droit de rectification</strong> (également accessible directement depuis la page <a href="/account" class="text-accent-spirit hover:underline">Mon compte</a>) ;</li>
+              <li><strong class="text-rift-50">Droit à l'effacement</strong> (suppression complète de votre compte et de vos données associées) ;</li>
+              <li><strong class="text-rift-50">Droit à la limitation</strong>, à la <strong class="text-rift-50">portabilité</strong> et d'<strong class="text-rift-50">opposition</strong> au traitement.</li>
+            </ul>
+            <p>
+              Pour exercer l'un de ces droits, écrivez-nous à
+              <a href="mailto:contact@riftbound-media.fr" class="text-accent-spirit hover:underline font-medium">contact@riftbound-media.fr</a>
+              (réponse sous 30 jours maximum).
+            </p>
+            <p class="text-sm text-rift-400">
+              Si vous estimez que vos droits ne sont pas respectés, vous pouvez également introduire une réclamation auprès de la
+              <a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer" class="text-accent-spirit hover:underline">CNIL</a>
+              (Commission Nationale de l'Informatique et des Libertés).
+            </p>
+          </div>
+        </section>
+
+        <div class="pt-4 border-t border-rift-800 flex items-center justify-between text-sm">
+          <a href="/mentions-legales" class="text-accent-spirit hover:underline">← Voir les Mentions Légales</a>
+          <a href="/contact" class="text-rift-400 hover:text-rift-100 transition-colors">Nous contacter →</a>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</MainLayout>
+
+<style>
+  .prose-rift h2 {
+    margin-top: 2.5rem;
+    margin-bottom: 1rem;
+  }
+  .prose-rift p {
+    margin-bottom: 0.75rem;
+  }
+</style>
