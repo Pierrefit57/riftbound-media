@@ -1,0 +1,259 @@
+{
+  "updatedAt": "23 novembre 2026",
+  "waves": [
+    {
+      "id": "nov-2026",
+      "label": "Banlist Radiance",
+      "effectiveDate": "23 novembre 2026",
+      "articleUrl": "/news/79",
+      "articleTitle": "BANLIST Radiance"
+    },
+    {
+      "id": "jul-2026",
+      "label": "Update Juillet 2026",
+      "effectiveDate": "24 juillet 2026",
+      "articleUrl": "/news/47",
+      "articleTitle": "BANS : Update du 17 Juillet"
+    },
+    {
+      "id": "mar-2026",
+      "label": "Première Banlist",
+      "effectiveDate": "31 mars 2026",
+      "articleUrl": "/news/24",
+      "articleTitle": "Bans : Update du 30 Mars !"
+    }
+  ],
+  "entries": [
+    {
+      "id": "riven-broken-blade",
+      "name": "Riven, Broken Blade",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "nov-2026",
+      "effectiveDate": "23 nov. 2026",
+      "articleUrl": "/news/79",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1794587052105-9hectl.webp",
+      "reason": "Champion tour 2 garanti trop oppressant : capacité à se redresser sans risque et à étourdir, au cœur d'un deck représentant 43 % du RC Stuttgart avec >60 % de winrate."
+    },
+    {
+      "id": "zhonyas-hourglass",
+      "name": "Zhonya's Hourglass",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "nov-2026",
+      "effectiveDate": "23 nov. 2026",
+      "articleUrl": "/news/79",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1794587290332-wdjd9o.webp",
+      "reason": "Staple omniprésente réduisant fortement les possibilités de contre-jeu et protégeant trop facilement les menaces clés en construit."
+    },
+    {
+      "id": "stellacorn-herder",
+      "name": "Stellacorn Herder",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "nov-2026",
+      "effectiveDate": "23 nov. 2026",
+      "articleUrl": "/news/79",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1794587409673-jlllmq.webp",
+      "reason": "Bannie dans le cadre de la grande vague d'assainissement de Radiance pour réduire le power creep et diversifier le métagame."
+    },
+    {
+      "id": "nocturne-horrifying",
+      "name": "Nocturne, Horrifying",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "nov-2026",
+      "effectiveDate": "23 nov. 2026",
+      "articleUrl": "/news/79",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1794587676888-fix2dm.webp",
+      "reason": "Ciblée pour freiner la puissance excessive des stratégies Kennen et les schémas de jeu trop punitifs en début/milieu de partie."
+    },
+    {
+      "id": "rhasa-the-sunderer",
+      "name": "Rhasa the Sunderer",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "nov-2026",
+      "effectiveDate": "23 nov. 2026",
+      "articleUrl": "/news/79",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1794587760865-cq1e8e.webp",
+      "reason": "Bannie avec Nocturne pour rééquilibrer les decks Kennen et limiter les retournements de plateau trop drastiques."
+    },
+    {
+      "id": "brynhir-thundersong",
+      "name": "Brynhir Thundersong",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "nov-2026",
+      "effectiveDate": "23 nov. 2026",
+      "articleUrl": "/news/79",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1794587863155-dv3rtm.webp",
+      "reason": "Bannie pour contenir la domination des decks Kai'Sa et réduire le verrouillage de l'interaction adverse."
+    },
+    {
+      "id": "dazzling-aurora",
+      "name": "Dazzling Aurora",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "nov-2026",
+      "effectiveDate": "23 nov. 2026",
+      "articleUrl": "/news/79",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1794588059036-kb4l8o.webp",
+      "reason": "Bannie pour limiter les tours explosifs trop polarisés et préserver l'équilibre des futurs sets."
+    },
+    {
+      "id": "baited-hook",
+      "name": "Baited Hook",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "nov-2026",
+      "effectiveDate": "23 nov. 2026",
+      "articleUrl": "/news/79",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1794588155402-a20x4h.webp",
+      "reason": "Carte à forte synergie dont la puissance et la fréquence d'utilisation créaient des schémas de jeu jugés malsains."
+    },
+    {
+      "id": "star-spring",
+      "name": "Star Spring",
+      "category": "battlefield",
+      "formats": ["Standard", "2v2"],
+      "waveId": "nov-2026",
+      "effectiveDate": "23 nov. 2026",
+      "articleUrl": "/news/79",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1794587492610-5pfpjo.webp",
+      "reason": "Champ de bataille trop déterminant sur le déroulement des parties et surreprésenté dans le métagame compétitif."
+    },
+    {
+      "id": "emperors-dais",
+      "name": "Emperor's Dais",
+      "category": "battlefield",
+      "formats": ["Standard", "2v2"],
+      "waveId": "nov-2026",
+      "effectiveDate": "23 nov. 2026",
+      "articleUrl": "/news/79",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1794587504597-p3bxn0.webp",
+      "reason": "Champ de bataille trop dominant et répétitif en construit, retiré pour favoriser une plus grande diversité."
+    },
+    {
+      "id": "stealthy-pursuer",
+      "name": "Stealthy Pursuer",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "jul-2026",
+      "effectiveDate": "24 juil. 2026",
+      "articleUrl": "/news/47",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1784251154725-dg7j3l.webp",
+      "reason": "Permettait un combo d'unités infinies dès le tour 3 avec Eye of the Herald et Renata Glasc, créant des parties trop polarisées."
+    },
+    {
+      "id": "arenas-greatest",
+      "name": "Arena's Greatest",
+      "category": "battlefield",
+      "formats": ["Standard", "2v2"],
+      "waveId": "jul-2026",
+      "effectiveDate": "24 juil. 2026",
+      "articleUrl": "/news/47",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1784251332987-gzkdt8.webp",
+      "reason": "Conférait un avantage trop régulier au joueur qui commence, rendant le choix du champ de bataille trop déterministe en manche 2 et 3."
+    },
+    {
+      "id": "aspirants-climb",
+      "name": "Aspirant's Climb",
+      "category": "battlefield",
+      "formats": ["Standard", "2v2"],
+      "waveId": "jul-2026",
+      "effectiveDate": "24 juil. 2026",
+      "articleUrl": "/news/47",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1784251337147-0hvp5y.webp",
+      "reason": "Le point supplémentaire allongeait excessivement la durée des rondes en tournoi et nuisait à la diversité des champs de bataille."
+    },
+    {
+      "id": "master-yi-wuju-bladesman",
+      "name": "Master Yi, Wuju Bladesman",
+      "category": "legend",
+      "formats": ["2v2"],
+      "waveId": "jul-2026",
+      "effectiveDate": "24 juil. 2026",
+      "articleUrl": "/news/47",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1784251517651-dclkxo.webp",
+      "reason": "Banni uniquement en 2v2 Construit : son bonus défensif appliqué à deux joueurs offrait beaucoup trop de stats dès le début de partie."
+    },
+    {
+      "id": "called-shot",
+      "name": "Called Shot",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "mar-2026",
+      "effectiveDate": "31 mars 2026",
+      "articleUrl": "/news/24",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1774889762382-t8fn0l.webp",
+      "reason": "Moteur gratuit des decks « Miracle » (Chaos) permettant de piocher/filtrer massivement le deck et provoquant d'importants retards de rondes."
+    },
+    {
+      "id": "scrapheap",
+      "name": "Scrapheap",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "mar-2026",
+      "effectiveDate": "31 mars 2026",
+      "articleUrl": "/news/24",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1774889802414-p1jcwn.webp",
+      "reason": "Moteur de card advantage et de filtrage gratuit trop efficace dans les decks Miracle Chaos."
+    },
+    {
+      "id": "draven-vanquisher",
+      "name": "Draven, Vanquisher",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "mar-2026",
+      "effectiveDate": "31 mars 2026",
+      "articleUrl": "/news/24",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1774890790879-4h4itt.webp",
+      "reason": "Accès garanti à un tour 2 trop puissant dans Draven Midrange, générant une pression précoce excessive sur la méta."
+    },
+    {
+      "id": "fight-or-flight",
+      "name": "Fight or Flight",
+      "category": "card",
+      "formats": ["Standard", "2v2"],
+      "waveId": "mar-2026",
+      "effectiveDate": "31 mars 2026",
+      "articleUrl": "/news/24",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1774891049712-gbye8p.webp",
+      "reason": "Sort Chaos trop flexible (depuis la main ou hidden) pour annuler un combat ou protéger une unité, éclipsant les autres domaines."
+    },
+    {
+      "id": "reavers-row",
+      "name": "Reaver's Row",
+      "category": "battlefield",
+      "formats": ["Standard", "2v2"],
+      "waveId": "mar-2026",
+      "effectiveDate": "31 mars 2026",
+      "articleUrl": "/news/24",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1774891530850-glv5c8.webp",
+      "reason": "Favorisait des schémas non interactifs basés sur la retraite (retreat) et amplifiait de manière disproportionnée les decks Draven."
+    },
+    {
+      "id": "the-dreaming-tree",
+      "name": "The Dreaming Tree",
+      "category": "battlefield",
+      "formats": ["Standard", "2v2"],
+      "waveId": "mar-2026",
+      "effectiveDate": "31 mars 2026",
+      "articleUrl": "/news/24",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1774891793836-eis4ud.webp",
+      "reason": "Offrait un afflux de cartes excessif pendant le tour des deux joueurs, lissant artificiellement la régularité de tous les decks."
+    },
+    {
+      "id": "obelisk-of-power",
+      "name": "Obelisk of Power",
+      "category": "battlefield",
+      "formats": ["Standard", "2v2"],
+      "waveId": "mar-2026",
+      "effectiveDate": "31 mars 2026",
+      "articleUrl": "/news/24",
+      "image": "https://otbccpoavhfvjpqpzemz.supabase.co/storage/v1/object/public/article-images/articles/1774891979111-7f8ieo.webp",
+      "reason": "Omniprésent dans les meilleurs decks, appauvrissait le deckbuilding en gommant les contraintes de courbe d'énergie."
+    }
+  ]
+}

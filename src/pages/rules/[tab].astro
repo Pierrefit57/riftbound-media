@@ -4,7 +4,7 @@ export const prerender = false;
 import RulesPageView from '../../components/RulesPageView.astro';
 
 const { tab } = Astro.params;
-const validTabs = ['base', 'tournoi', 'errata'] as const;
+const validTabs = ['base', 'tournoi', 'errata', 'bans'] as const;
 type TabType = (typeof validTabs)[number];
 
 if (!tab || !validTabs.includes(tab as TabType)) {

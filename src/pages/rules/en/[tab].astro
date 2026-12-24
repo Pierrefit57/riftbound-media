@@ -8,6 +8,9 @@ const { tab } = Astro.params;
 if (tab === 'errata') {
   return Astro.redirect('/rules/errata', 301);
 }
+if (tab === 'bans') {
+  return Astro.redirect('/rules/bans', 301);
+}
 
 const validTabs = ['base', 'tournoi'] as const;
 type EnTabType = (typeof validTabs)[number];

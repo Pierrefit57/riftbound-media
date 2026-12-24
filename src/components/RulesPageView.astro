@@ -3,12 +3,14 @@ import MainLayout from '../layouts/MainLayout.astro';
 import RulesReader from './RulesReader.astro';
 import type { LangDataset } from './RulesReader.astro';
 import ErrataViewer from './ErrataViewer.tsx';
+import BanlistViewer from './BanlistViewer.tsx';
+import type { BanEntry, BanWave } from './BanlistViewer.tsx';
 import { supabase } from '../lib/supabase';
 import { proxyUrl } from '../lib/proxy';
 import { articleUrl } from '../lib/articleUrl';
 
 interface Props {
-  tab: 'base' | 'tournoi' | 'errata';
+  tab: 'base' | 'tournoi' | 'errata' | 'bans';
   lang: 'fr' | 'en';
 }
 
@@ -19,6 +21,7 @@ let rulesDataset: LangDataset | null = null;
 let rulesVersion: string | undefined;
 let rulesUpdatedAt = '';
 let errataArticles: any[] = [];
+let banlistData: { updatedAt: string; waves: BanWave[]; entries: BanEntry[] } | null = null;
 
 if (activeTab === 'base') {
   if (isFr) {
@@ -168,6 +171,12 @@ if (activeTab === 'base') {
       visualTags: visualArticleOrigins?.tags || ["Règles", "Errata"]
     }
   ];
+} else if (activeTab === 'bans') {
+  banlistData = (await import('../data/banlist.json')).default as {
+    updatedAt: string;
+    waves: BanWave[];
+    entries: BanEntry[];
+  };
 }
 
 const metaByTabAndLang: Record<string, { title: string; description: string }> = {
@@ -176,10 +185,11 @@ const metaByTabAndLang: Record<string, { title: string; description: string }> =
   'tournoi-fr': { title: "Règles de tournoi (FR) – Riftbound",   description: "Les règles de tournoi Riftbound TCG en français : procédures, pénalités et format compétitif." },
   'tournoi-en': { title: "Tournament Rules (EN) – Riftbound",    description: "Official Riftbound TCG Tournament Rules in English: competitive procedures, decklists and penalties." },
   'errata-fr':  { title: "Errata et FAQ – Riftbound",            description: "Les errata et la FAQ officielle pour les sets Origins, Spiritforged, Unleashed, Vendetta et Radiance." },
+  'bans-fr':    { title: "Banlist & Cartes bannies – Riftbound", description: "Liste complète des cartes, battlefields et légendes bannis en mode Construit Standard et 2v2 sur Riftbound TCG." },
 };
 
 const meta = metaByTabAndLang[`${activeTab}-${lang}`] || metaByTabAndLang['base-fr'];
-const preferEnTabs = activeTab === 'errata'
+const preferEnTabs = (activeTab === 'errata' || activeTab === 'bans')
   ? Astro.cookies.get('rules_lang')?.value === 'en'
   : !isFr;
 const tabBaseHref = preferEnTabs ? '/rules/en/base' : '/rules/base';
@@ -257,6 +267,12 @@ const siteOrigin = 'https://www.riftbound-media.fr';
       >
         Errata et FAQ
       </a>
+      <a
+        href="/rules/bans"
+        class={`tab-btn w-48 px-2 py-2.5 rounded-xl font-display font-bold text-sm transition-all duration-300 border border-transparent text-center ${activeTab === 'bans' ? 'active' : ''}`}
+      >
+        Bans
+      </a>
     </div>
 
     <!-- Core / Tournament Rules Content (single language rendered) -->
@@ -276,6 +292,18 @@ const siteOrigin = 'https://www.riftbound-media.fr';
     {activeTab === 'errata' && (
       <div id="errata" class="rules-content animate-fade-in">
         <ErrataViewer client:visible articles={errataArticles} />
+      </div>
+    )}
+
+    <!-- Bans Content -->
+    {activeTab === 'bans' && banlistData && (
+      <div id="bans" class="rules-content animate-fade-in">
+        <BanlistViewer
+          client:visible
+          updatedAt={banlistData.updatedAt}
+          waves={banlistData.waves}
+          entries={banlistData.entries}
+        />
       </div>
     )}
 

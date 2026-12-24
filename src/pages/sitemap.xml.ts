@@ -24,6 +24,7 @@ export const GET: APIRoute = async () => {
     { url: '/rules/tournoi',                priority: '0.7', changefreq: 'weekly',  lastmod: today },
     { url: '/rules/en/tournoi',             priority: '0.6', changefreq: 'weekly',  lastmod: today },
     { url: '/rules/errata',                 priority: '0.8', changefreq: 'weekly',  lastmod: today },
+    { url: '/rules/bans',                   priority: '0.8', changefreq: 'weekly',  lastmod: today },
     { url: '/calendar',        priority: '0.8', changefreq: 'daily',   lastmod: today },
     { url: '/partners',        priority: '0.4', changefreq: 'monthly', lastmod: today },
     { url: '/contact',         priority: '0.3', changefreq: 'monthly', lastmod: today },
