@@ -4,6 +4,20 @@ export const prerender = false;
 import MainLayout from '../layouts/MainLayout.astro';
 import { sendEmail } from '../lib/email';
 
+const CONTACT_WINDOW_MS = 10 * 60 * 1000; // 10 min
+const CONTACT_MAX_PER_WINDOW = 3;
+const contactRateStore: Map<string, number[]> =
+  (globalThis as unknown as { __rbContactRate?: Map<string, number[]> }).__rbContactRate ??
+  ((globalThis as unknown as { __rbContactRate?: Map<string, number[]> }).__rbContactRate = new Map());
+
+const escapeHtml = (str: string) =>
+  str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 let successMsg = '';
 let errorMsg = '';
 let nameVal = '';
@@ -20,32 +34,44 @@ if (Astro.request.method === 'POST') {
     messageVal = (formData.get('message') as string || '').trim();
     const honeypot = (formData.get('website_url') as string || '').trim();
 
+    const forwarded = Astro.request.headers.get('x-forwarded-for') || '';
+    const clientIp = (forwarded.split(',')[0] || Astro.clientAddress || 'unknown').trim();
+    const now = Date.now();
+    const recentHits = (contactRateStore.get(clientIp) || []).filter((ts) => now - ts < CONTACT_WINDOW_MS);
+
     // 1. Détection bot Honeypot : les robots remplissent systématiquement les champs masqués
     if (honeypot) {
       // Faux succès : le bot pense que son envoi a marché et n'insiste pas, mais aucun email n'est envoyé
       successMsg = 'Merci ! Votre message a bien été envoyé.';
-    } else if (nameVal.length < 2) {
-      errorMsg = 'Veuillez renseigner un nom valide (au moins 2 caractères).';
-    } else if (!emailVal || !emailVal.includes('@')) {
+    } else if (recentHits.length >= CONTACT_MAX_PER_WINDOW) {
+      errorMsg = 'Trop de messages envoyés récemment. Veuillez patienter quelques minutes avant de réessayer.';
+    } else if (nameVal.length < 2 || nameVal.length > 120) {
+      errorMsg = 'Veuillez renseigner un nom valide (entre 2 et 120 caractères).';
+    } else if (!emailVal || emailVal.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
       errorMsg = 'Veuillez saisir une adresse email valide.';
-    } else if (subjectVal.length < 4) {
-      errorMsg = 'Le sujet doit comporter au moins 4 caractères.';
-    } else if (messageVal.length < 20) {
-      errorMsg = 'Votre message est trop court (au moins 20 caractères requis pour détailler votre demande).';
+    } else if (subjectVal.length < 4 || subjectVal.length > 160) {
+      errorMsg = 'Le sujet doit comporter entre 4 et 160 caractères.';
+    } else if (messageVal.length < 20 || messageVal.length > 4000) {
+      errorMsg = 'Votre message doit comporter entre 20 et 4000 caractères.';
     } else {
+      const safeName = escapeHtml(nameVal);
+      const safeEmail = escapeHtml(emailVal);
+      const safeSubject = escapeHtml(subjectVal);
+      const safeMessage = escapeHtml(messageVal).replace(/\n/g, '<br>');
+
       const { error } = await sendEmail({
         to: 'contact@riftbound-media.fr',
-        subject: `[Contact Form] ${subjectVal} - ${nameVal}`,
+        subject: `[Contact Form] ${subjectVal.replace(/[\r\n]+/g, ' ')} - ${nameVal.replace(/[\r\n]+/g, ' ')}`,
         html: `
         <div style="font-family: sans-serif; line-height: 1.6; color: #333;">
           <h2 style="color: #E9870F;">Nouveau message de contact</h2>
-          <p><strong>Nom :</strong> ${nameVal}</p>
-          <p><strong>Email :</strong> ${emailVal}</p>
-          <p><strong>Sujet :</strong> ${subjectVal}</p>
+          <p><strong>Nom :</strong> ${safeName}</p>
+          <p><strong>Email :</strong> ${safeEmail}</p>
+          <p><strong>Sujet :</strong> ${safeSubject}</p>
           <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
           <p><strong>Message :</strong></p>
           <div style="background: #f9f9f9; padding: 15px; border-radius: 8px; border: 1px solid #eee;">
-            ${messageVal.replace(/\n/g, '<br>')}
+            ${safeMessage}
           </div>
         </div>
       `,
@@ -55,6 +81,7 @@ if (Astro.request.method === 'POST') {
         console.error("Erreur d'envoi de formulaire:", error);
         errorMsg = "Une erreur est survenue lors de l'envoi du message. Veuillez réessayer.";
       } else {
+        contactRateStore.set(clientIp, [...recentHits, now]);
         successMsg = 'Merci ! Votre message a bien été envoyé.';
         nameVal = '';
         emailVal = '';

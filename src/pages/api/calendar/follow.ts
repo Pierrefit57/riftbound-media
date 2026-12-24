@@ -3,16 +3,16 @@ import { createAstroServerClient } from '../../../lib/supabase';
 
 export const GET: APIRoute = async (context) => {
     const supabaseServer = createAstroServerClient(context);
-    const { data: { session } } = await supabaseServer.auth.getSession();
+    const { data: { user } } = await supabaseServer.auth.getUser();
 
-    if (!session) {
+    if (!user) {
         return new Response(JSON.stringify({ followedIds: [] }), { status: 200 });
     }
 
     const { data, error } = await supabaseServer
         .from('event_follows')
         .select('event_id')
-        .eq('user_id', session.user.id);
+        .eq('user_id', user.id);
 
     if (error) {
         console.error('[api-follow-get] Error:', error.message);
@@ -24,9 +24,9 @@ export const GET: APIRoute = async (context) => {
 
 export const POST: APIRoute = async (context) => {
     const supabaseServer = createAstroServerClient(context);
-    const { data: { session } } = await supabaseServer.auth.getSession();
+    const { data: { user } } = await supabaseServer.auth.getUser();
 
-    if (!session) {
+    if (!user) {
         return new Response('Unauthorized', { status: 401 });
     }
 
@@ -39,7 +39,7 @@ export const POST: APIRoute = async (context) => {
     if (action === 'follow') {
         const { error } = await supabaseServer
             .from('event_follows')
-            .upsert({ user_id: session.user.id, event_id: eventId }, { onConflict: 'user_id, event_id' });
+            .upsert({ user_id: user.id, event_id: eventId }, { onConflict: 'user_id, event_id' });
 
         if (error) {
             console.error('[api-follow-post] Upsert Error:', error.message);
@@ -49,7 +49,7 @@ export const POST: APIRoute = async (context) => {
         const { error } = await supabaseServer
             .from('event_follows')
             .delete()
-            .eq('user_id', session.user.id)
+            .eq('user_id', user.id)
             .eq('event_id', eventId);
 
         if (error) {

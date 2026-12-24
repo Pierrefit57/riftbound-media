@@ -41,12 +41,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
         context.locals.user = null;
         context.locals.profile = null;
     } else {
-        // Gestion de la Session via Supabase SSR
+        // Gestion de la Session via Supabase SSR (getUser() valide cryptographiquement le token auprès de Supabase Auth)
         const supabaseServer = createAstroServerClient(context);
-        const { data: { session }, error: sessionError } = await supabaseServer.auth.getSession();
+        const { data: { user }, error: userError } = await supabaseServer.auth.getUser();
 
-        if (sessionError || !session) {
-            if (sessionError) console.warn('[auth-middleware] Session error:', sessionError.message);
+        if (userError || !user) {
+            if (userError) console.warn('[auth-middleware] Session error:', userError.message);
 
             context.locals.user = null;
             context.locals.profile = null;
@@ -64,14 +64,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
                 });
             }
         } else {
-            // Session valide → attacher user + profil
-            context.locals.user = session.user;
+            // Utilisateur validé → attacher user + profil
+            context.locals.user = user;
 
-            const profile = await getUserProfile(session.user.id);
+            const profile = await getUserProfile(user.id);
             context.locals.profile = profile;
 
             if (path === '/') {
-                console.log(`[auth-middleware] Session OK: ${session.user.email} (${profile?.role || 'user'})`);
+                console.log(`[auth-middleware] Session OK: ${user.email} (${profile?.role || 'user'})`);
             }
         }
     }

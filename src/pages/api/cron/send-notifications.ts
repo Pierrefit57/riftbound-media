@@ -9,12 +9,15 @@ export const prerender = false;
  * Exécuté chaque matin à 7h CET via vercel.json crons.
  */
 export const GET: APIRoute = async ({ request }) => {
-  // 1. Sécurité : vérifier le secret Vercel
+  // 1. Sécurité : vérifier le secret Vercel (fail-closed si CRON_SECRET absent)
   const authHeader = request.headers.get('authorization');
-  const cronSecret = import.meta.env.CRON_SECRET;
+  const cronSecret = process.env.CRON_SECRET || import.meta.env.CRON_SECRET;
 
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
+  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   // 2. Init clients
