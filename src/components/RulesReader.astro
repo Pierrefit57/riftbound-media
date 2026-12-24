@@ -20,28 +20,34 @@ export interface LangDataset {
 }
 
 interface Props {
-  datasets: LangDataset[];
+  dataset: LangDataset;
   version?: string;
   updatedAt: string;
+  frUrl: string;
+  enUrl: string;
 }
 
-const { datasets, version, updatedAt } = Astro.props;
-const totalRules = datasets[0]?.chapters.reduce((acc, ch) => acc + ch.rules.length, 0) || 0;
+const { dataset, version, updatedAt, frUrl, enUrl } = Astro.props;
+const isFr = dataset.code === 'fr';
+const totalRules = dataset.chapters.reduce((acc, ch) => acc + ch.rules.length, 0);
 
 function getTopSections(ch: Chapter) {
   return ch.rules.filter((r) => !r.id.includes('.') && r.text.length <= 65);
 }
 
-const validIdsByLang = new Map<string, Set<string>>();
-for (const ds of datasets) {
-  const ids = new Set<string>();
-  for (const ch of ds.chapters) {
-    for (const r of ch.rules) ids.add(r.id);
-  }
-  validIdsByLang.set(ds.code, ids);
+function getDepthClass(depth: number): string {
+  if (depth === 1) return 'rr-d1';
+  if (depth === 2) return 'rr-d2';
+  if (depth >= 3) return 'rr-d3';
+  return '';
 }
 
-function splitRuleRefs(text: string, validIds: Set<string>) {
+const validIds = new Set<string>();
+for (const ch of dataset.chapters) {
+  for (const r of ch.rules) validIds.add(r.id);
+}
+
+function splitRuleRefs(text: string) {
   const re = /\b(\d{3}\.\d+(?:\.[a-z0-9]+)*)\b/gi;
   const segments: Array<{ text: string; refId?: string }> = [];
   let lastIndex = 0;
@@ -62,36 +68,59 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
 }
 ---
 
-<div class="rules-reader-root">
+<div class="rules-reader-root" data-rules-lang={dataset.code}>
+  <!-- Shared SVG symbol so the copy icon is defined once instead of repeated 1,600+ times -->
+  <svg class="hidden" aria-hidden="true">
+    <symbol id="rules-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+    </symbol>
+  </svg>
+
   <!-- Header Bar -->
   <div class="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-rift-700/50 pb-5">
     <div>
       <div class="flex items-center gap-2 text-xs font-display tracking-[0.2em] uppercase text-[#7c8ce4] mb-1.5">
-        <span data-lang-block="en">{totalRules} rules</span>
-        <span data-lang-block="fr" class="hidden">{totalRules} règles</span>
+        <span>{totalRules} {isFr ? 'règles' : 'rules'}</span>
       </div>
       <h2 class="text-2xl md:text-3xl font-display font-bold text-rift-50">
-        {datasets.map((ds) => (
-          <span data-lang-block={ds.code} class:list={[ds.code === 'fr' ? 'hidden' : '']}>{ds.heading}</span>
-        ))}
+        <span>{dataset.heading}</span>
         {version && <span class="text-accent-spirit ml-1.5">v {version}</span>}
       </h2>
       <p class="text-sm text-rift-400 mt-1">
-        <span data-lang-block="en">Last updated:</span>
-        <span data-lang-block="fr" class="hidden">Dernière mise à jour :</span>
+        <span>{isFr ? 'Dernière mise à jour :' : 'Last updated:'}</span>
         <span class="text-emerald-400 font-medium ml-1">{updatedAt}</span>
       </p>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
-      <!-- Language Toggle (EN first) -->
+      <!-- Language Toggle (FR first) -->
       <div class="h-10 inline-flex items-center gap-1.5 px-2.5 rounded-xl bg-rift-800/80 border border-rift-700/60">
-        <button type="button" class="lang-switch-btn p-1.5 rounded-lg bg-rift-700/80 ring-1 ring-accent-spirit/60 transition-all" data-switch-lang="en" aria-label="English" title="English">
-          <svg width="24" height="15" viewBox="0 0 24 16" fill="none" class="rounded-sm block"><rect width="24" height="16" fill="#012169"/><path d="M0 0L24 16M24 0L0 16" stroke="white" stroke-width="2.5"/><path d="M0 0L24 16M24 0L0 16" stroke="#C8102E" stroke-width="1.2"/><path d="M12 0V16M0 8H24" stroke="white" stroke-width="4.5"/><path d="M12 0V16M0 8H24" stroke="#C8102E" stroke-width="2.5"/></svg>
-        </button>
-        <button type="button" class="lang-switch-btn p-1.5 rounded-lg opacity-60 hover:opacity-100 transition-all" data-switch-lang="fr" aria-label="Français" title="Français">
+        <a
+          href={frUrl}
+          data-lang-link="fr"
+          aria-label="Français"
+          title="Français"
+          aria-current={isFr ? 'page' : undefined}
+          class:list={[
+            'p-1.5 rounded-lg transition-all',
+            isFr ? 'bg-rift-700/80 ring-1 ring-accent-spirit/60' : 'opacity-60 hover:opacity-100',
+          ]}
+        >
           <svg width="24" height="15" viewBox="0 0 24 16" fill="none" class="rounded-sm block"><rect width="8" height="16" fill="#002395"/><rect x="8" width="8" height="16" fill="white"/><rect x="16" width="8" height="16" fill="#ED2939"/></svg>
-        </button>
+        </a>
+        <a
+          href={enUrl}
+          data-lang-link="en"
+          aria-label="English"
+          title="English"
+          aria-current={!isFr ? 'page' : undefined}
+          class:list={[
+            'p-1.5 rounded-lg transition-all',
+            !isFr ? 'bg-rift-700/80 ring-1 ring-accent-spirit/60' : 'opacity-60 hover:opacity-100',
+          ]}
+        >
+          <svg width="24" height="15" viewBox="0 0 24 16" fill="none" class="rounded-sm block"><rect width="24" height="16" fill="#012169"/><path d="M0 0L24 16M24 0L0 16" stroke="white" stroke-width="2.5"/><path d="M0 0L24 16M24 0L0 16" stroke="#C8102E" stroke-width="1.2"/><path d="M12 0V16M0 8H24" stroke="white" stroke-width="4.5"/><path d="M12 0V16M0 8H24" stroke="#C8102E" stroke-width="2.5"/></svg>
+        </a>
       </div>
 
       {version && (
@@ -103,23 +132,17 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
         </label>
       )}
 
-      {datasets.map((ds) => (
-        <a
-          data-lang-block={ds.code}
-          href={ds.pdfUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          class:list={[
-            'h-10 inline-flex items-center gap-2 px-4 rounded-xl bg-rift-800/80 hover:bg-rift-700/80 border border-rift-700/60 text-xs font-semibold text-rift-200 transition-colors',
-            ds.code === 'fr' ? 'hidden' : '',
-          ]}
-        >
-          <svg class="w-4 h-4 text-accent-spirit shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>
-          {ds.pdfLabel}
-        </a>
-      ))}
+      <a
+        href={dataset.pdfUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="h-10 inline-flex items-center gap-2 px-4 rounded-xl bg-rift-800/80 hover:bg-rift-700/80 border border-rift-700/60 text-xs font-semibold text-rift-200 transition-colors"
+      >
+        <svg class="w-4 h-4 text-accent-spirit shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        {dataset.pdfLabel}
+      </a>
     </div>
   </div>
 
@@ -129,14 +152,16 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
       <input
         type="text"
         id="rules-search"
-        placeholder="Search a rule (e.g. 103.2, legend, chain, shield...)"
+        placeholder={isFr
+          ? 'Rechercher une règle (ex: 103.2, légende, chaîne, bouclier...)'
+          : 'Search a rule (e.g. 103.2, legend, chain, shield...)'}
         class="w-full pl-10 pr-28 py-2.5 rounded-xl bg-rift-800/90 border border-rift-700/60 text-rift-100 placeholder-rift-500 focus:border-accent-spirit focus:ring-1 focus:ring-accent-spirit outline-none text-sm"
       />
       <svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-rift-500 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
       </svg>
       <span id="rules-search-count" class="hidden absolute right-9 top-1/2 -translate-y-1/2 text-xs text-accent-spirit font-medium"></span>
-      <button id="rules-search-clear" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-rift-400 hover:text-rift-100" aria-label="Clear">✕</button>
+      <button id="rules-search-clear" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-rift-400 hover:text-rift-100" aria-label={isFr ? 'Effacer' : 'Clear'}>✕</button>
     </div>
 
     <button
@@ -144,8 +169,7 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
       type="button"
       class="lg:hidden inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rift-800 border border-rift-700/60 text-sm font-medium text-rift-200"
     >
-      <span data-lang-block="en">Contents</span>
-      <span data-lang-block="fr" class="hidden">Sommaire</span>
+      <span>{isFr ? 'Sommaire' : 'Contents'}</span>
     </button>
   </div>
 
@@ -153,146 +177,111 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
     <!-- Sticky Sidebar TOC -->
     <aside id="rules-toc" class="hidden lg:block lg:sticky lg:top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2 space-y-3 bg-rift-800/40 lg:bg-transparent p-4 lg:p-0 rounded-2xl border lg:border-0 border-rift-700/50">
       <p class="text-xs font-display font-bold uppercase tracking-widest text-rift-400 px-2">
-        <span data-lang-block="en">Contents</span>
-        <span data-lang-block="fr" class="hidden">Sommaire</span>
+        {isFr ? 'Sommaire' : 'Contents'}
       </p>
 
-      {datasets.map((ds) => (
-        <nav data-lang-block={ds.code} class:list={['space-y-2', ds.code === 'fr' ? 'hidden' : '']}>
-          {ds.chapters.map((ch) => {
-            const sections = getTopSections(ch);
-            return (
-              <div class="space-y-1">
-                <a
-                  href={`#${ds.code}-chap-${ch.id}`}
-                  data-toc-chapter={`${ds.code}-${ch.id}`}
-                  class="toc-chapter-link block px-2.5 py-1.5 rounded-lg text-sm font-semibold text-rift-200 hover:text-accent-spirit hover:bg-rift-800/60 transition-colors"
-                >
-                  <span class="text-accent-spirit font-sans font-bold tabular-nums mr-1.5">{ch.id}.</span>{ch.title}
-                </a>
-                {sections.length > 0 && (
-                  <div class="pl-3 space-y-0.5 border-l border-rift-700/50 ml-3">
-                    {sections.slice(0, 12).map((sec) => (
-                      <a
-                        href={`#${ds.code}-rule-${sec.id}`}
-                        class="block px-2 py-1 text-xs text-rift-400 hover:text-rift-100 truncate transition-colors"
-                      >
-                        <span class="font-sans font-semibold tabular-nums text-rift-500 mr-1.5">{sec.id}</span>{sec.text}
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </nav>
-      ))}
+      <nav class="space-y-2">
+        {dataset.chapters.map((ch) => {
+          const sections = getTopSections(ch);
+          return (
+            <div class="space-y-1">
+              <a
+                href={`#chap-${ch.id}`}
+                data-toc-chapter={ch.id}
+                class="toc-chapter-link block px-2.5 py-1.5 rounded-lg text-sm font-semibold text-rift-200 hover:text-accent-spirit hover:bg-rift-800/60 transition-colors"
+              >
+                <span class="text-accent-spirit font-sans font-bold tabular-nums mr-1.5">{ch.id}.</span>{ch.title}
+              </a>
+              {sections.length > 0 && (
+                <div class="pl-3 space-y-0.5 border-l border-rift-700/50 ml-3">
+                  {sections.slice(0, 12).map((sec) => (
+                    <a
+                      href={`#rule-${sec.id}`}
+                      class="block px-2 py-1 text-xs text-rift-400 hover:text-rift-100 truncate transition-colors"
+                    >
+                      <span class="font-sans font-semibold tabular-nums text-rift-500 mr-1.5">{sec.id}</span>{sec.text}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </nav>
     </aside>
 
     <!-- Main Rules Content -->
     <div id="rules-content" class="min-w-0">
-      {datasets.map((ds) => (
-        <div data-lang-block={ds.code} data-lang-container={ds.code} class:list={['space-y-10', ds.code === 'fr' ? 'hidden' : '']}>
-          {ds.chapters.map((ch) => (
-            <section id={`${ds.code}-chap-${ch.id}`} data-chapter={`${ds.code}-${ch.id}`} class="scroll-mt-24 bg-rift-800/35 border border-rift-700/50 rounded-2xl p-3.5 sm:p-8">
-              <div class="flex items-center gap-3 pb-4 mb-6 border-b border-rift-700/50">
-                <span class="px-2.5 py-1 rounded-lg bg-[#7c8ce4]/15 border border-[#7c8ce4]/30 text-[#7c8ce4] font-sans tabular-nums text-sm font-bold">
-                  {ch.id}
-                </span>
-                <h3 class="text-lg sm:text-2xl font-display font-bold text-rift-50 break-words">{ch.title}</h3>
-              </div>
+      <div class="space-y-10" id="rules-list-container">
+        {dataset.chapters.map((ch) => (
+          <section id={`chap-${ch.id}`} data-chapter={ch.id} class="scroll-mt-24 bg-rift-800/35 border border-rift-700/50 rounded-2xl p-3.5 sm:p-8">
+            <div class="flex items-center gap-3 pb-4 mb-6 border-b border-rift-700/50">
+              <span class="px-2.5 py-1 rounded-lg bg-[#7c8ce4]/15 border border-[#7c8ce4]/30 text-[#7c8ce4] font-sans tabular-nums text-sm font-bold">
+                {ch.id}
+              </span>
+              <h3 class="text-lg sm:text-2xl font-display font-bold text-rift-50 break-words">{ch.title}</h3>
+            </div>
 
-              <div class="space-y-2">
-                {ch.rules.map((rule) => {
-                  const isSectionTitle = !rule.id.includes('.') && rule.text.length <= 65;
-                  const parts = rule.text.split('\n');
-                  const mainText = parts[0];
-                  const examples = parts.slice(1);
-                  const indentClass =
-                    rule.depth === 0 ? '' :
-                    rule.depth === 1 ? 'pl-2.5 sm:pl-6 border-l border-rift-700/40' :
-                    rule.depth === 2 ? 'pl-3.5 sm:pl-9 border-l border-rift-700/30' :
-                    'pl-4 sm:pl-12 border-l border-rift-700/25';
+            <div class="space-y-2">
+              {ch.rules.map((rule) => {
+                const isSectionTitle = !rule.id.includes('.') && rule.text.length <= 65;
+                const parts = rule.text.split('\n');
+                const mainText = parts[0];
+                const examples = parts.slice(1);
+                const depthClass = getDepthClass(rule.depth);
+                const rowClass = ['rr-row', depthClass, isSectionTitle ? 'rr-sec' : ''].filter(Boolean).join(' ');
 
-                  return (
-                    <div
-                      id={`${ds.code}-rule-${rule.id}`}
-                      data-rule-item
-                      data-search={`${rule.id} ${rule.text}`.toLowerCase()}
-                      class:list={[
-                        'group scroll-mt-28 rounded-lg px-1.5 sm:px-2.5 py-1.5 transition-colors hover:bg-rift-800/50',
-                        indentClass,
-                        isSectionTitle ? 'mt-5 pt-3' : '',
-                      ]}
-                    >
-                      <div class="flex items-start gap-2">
-                        <div class="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2.5">
-                          <a
-                            href={`#rule-${rule.id}`}
-                            data-copy-rule={`rule-${rule.id}`}
-                            title={ds.code === 'en' ? `Copy rule ${rule.id}` : `Copier la règle ${rule.id}`}
-                            class:list={[
-                              'shrink-0 font-bold tabular-nums text-accent-spirit/90 hover:text-accent-forge select-all w-fit',
-                              isSectionTitle ? 'font-display text-base sm:text-lg' : 'font-sans text-xs sm:text-sm',
-                            ]}
-                          >
-                            {rule.id}.
-                          </a>
-                          <div class="min-w-0 flex-1">
-                            <p
-                              data-highlight-target
-                              class:list={[
-                              'leading-relaxed text-sm sm:text-[15px] break-words',
-                              isSectionTitle ? 'font-display font-bold text-rift-50 text-base sm:text-lg' : 'text-rift-200',
-                            ]}>
-                              {splitRuleRefs(mainText, validIdsByLang.get(ds.code)!).map((seg) =>
-                                seg.refId ? (
-                                  <a href={`#rule-${seg.refId}`} data-ref-link={`rule-${seg.refId}`} class="text-accent-spirit underline decoration-accent-spirit/40 hover:decoration-accent-spirit font-medium">
-                                    {seg.text}
-                                  </a>
-                                ) : (
-                                  seg.text
-                                )
-                              )}
-                            </p>
-                            {examples.map((ex) => (
-                              <p data-highlight-target class="mt-2 text-xs sm:text-sm text-rift-300 bg-rift-900/70 border-l-2 border-[#7c8ce4]/60 px-3 py-2 rounded-r-lg leading-relaxed break-words">
-                                {splitRuleRefs(ex, validIdsByLang.get(ds.code)!).map((seg) =>
-                                  seg.refId ? (
-                                    <a href={`#rule-${seg.refId}`} data-ref-link={`rule-${seg.refId}`} class="text-accent-spirit underline decoration-accent-spirit/40 hover:decoration-accent-spirit font-medium">
-                                      {seg.text}
-                                    </a>
-                                  ) : (
-                                    seg.text
-                                  )
-                                )}
-                              </p>
-                            ))}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          data-copy-rule={`rule-${rule.id}`}
-                          title={ds.code === 'en' ? `Copy rule ${rule.id}` : `Copier la règle ${rule.id}`}
-                          aria-label={ds.code === 'en' ? `Copy rule ${rule.id}` : `Copier la règle ${rule.id}`}
-                          class="shrink-0 self-start mt-0.5 p-1.5 rounded-lg text-rift-400 hover:text-accent-spirit hover:bg-rift-700/60 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-all"
-                        >
-                          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                          </svg>
-                        </button>
-                      </div>
+                return (
+                  <div
+                    id={`rule-${rule.id}`}
+                    data-rule-item
+                    class={rowClass}
+                  >
+                    <a
+                      href={`#rule-${rule.id}`}
+                      data-copy-rule={rule.id}
+                      title={isFr ? `Copier la règle ${rule.id}` : `Copy rule ${rule.id}`}
+                      class="rr-id"
+                    >{rule.id}.</a>
+                    <div class="rr-body">
+                      <p data-highlight-target class="rr-txt">
+                        {splitRuleRefs(mainText).map((seg) =>
+                          seg.refId ? (
+                            <a href={`#rule-${seg.refId}`} class="rr-ref">{seg.text}</a>
+                          ) : (
+                            seg.text
+                          )
+                        )}
+                      </p>
+                      {examples.map((ex) => (
+                        <p data-highlight-target class="rr-ex">
+                          {splitRuleRefs(ex).map((seg) =>
+                            seg.refId ? (
+                              <a href={`#rule-${seg.refId}`} class="rr-ref">{seg.text}</a>
+                            ) : (
+                              seg.text
+                            )
+                          )}
+                        </p>
+                      ))}
                     </div>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
-      ))}
+                    <button
+                      type="button"
+                      data-copy-rule={rule.id}
+                      title={isFr ? `Copier la règle ${rule.id}` : `Copy rule ${rule.id}`}
+                      aria-label={isFr ? `Copier la règle ${rule.id}` : `Copy rule ${rule.id}`}
+                      class="rr-cp"
+                    ><svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#rules-copy-icon" /></svg></button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
 
       <div id="rules-no-results" class="hidden text-center py-16 bg-rift-800/30 rounded-2xl border border-rift-700/40">
-        <p class="text-rift-400">Aucune règle trouvée / No matching rules found.</p>
+        <p class="text-rift-400">{isFr ? 'Aucune règle trouvée.' : 'No matching rules found.'}</p>
       </div>
     </div>
   </div>
@@ -300,14 +289,14 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
 
 <!-- Copy toast -->
 <div id="copy-toast" class="fixed bottom-20 right-6 z-[95] px-4 py-2 rounded-xl bg-accent-spirit text-rift-950 font-semibold text-xs shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
-  Rule copied!
+  {isFr ? 'Règle copiée !' : 'Rule copied!'}
 </div>
 
 <!-- Back to top button -->
 <button
   id="back-to-top"
   type="button"
-  aria-label="Back to top"
+  aria-label={isFr ? 'Retour en haut' : 'Back to top'}
   class="fixed bottom-6 right-6 z-[90] w-11 h-11 rounded-full bg-rift-800/95 hover:bg-accent-spirit text-accent-spirit hover:text-rift-950 border border-accent-spirit/40 shadow-lg flex items-center justify-center opacity-0 translate-y-2 pointer-events-none transition-all duration-200"
 >
   <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -316,6 +305,8 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
 </button>
 
 <script>
+  const rootEl = document.querySelector<HTMLElement>('.rules-reader-root');
+  const currentLang = (rootEl?.dataset.rulesLang === 'en' ? 'en' : 'fr') as 'en' | 'fr';
   const searchInput = document.getElementById('rules-search') as HTMLInputElement;
   const searchCount = document.getElementById('rules-search-count');
   const searchClear = document.getElementById('rules-search-clear');
@@ -324,13 +315,29 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
   const tocEl = document.getElementById('rules-toc');
   const copyToast = document.getElementById('copy-toast');
   const backToTopBtn = document.getElementById('back-to-top');
-  const switchBtns = document.querySelectorAll<HTMLButtonElement>('[data-switch-lang]');
+  const container = document.getElementById('rules-list-container');
 
   // Escape parent z-10 stacking context so footer never covers them
   if (copyToast) document.body.appendChild(copyToast);
   if (backToTopBtn) document.body.appendChild(backToTopBtn);
 
-  let currentLang: 'en' | 'fr' = 'en';
+  // Persist language choice in cookie when switching flags (and preserve current hash)
+  document.querySelectorAll<HTMLAnchorElement>('[data-lang-link]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      const targetLang = link.dataset.langLink;
+      if (targetLang === 'fr' || targetLang === 'en') {
+        document.cookie = `rules_lang=${targetLang}; path=/; max-age=31536000; SameSite=Lax`;
+      }
+      if (targetLang === currentLang) {
+        e.preventDefault();
+        return;
+      }
+      if (window.location.hash) {
+        e.preventDefault();
+        window.location.href = `${link.getAttribute('href')}${window.location.hash}`;
+      }
+    });
+  });
 
   window.addEventListener('scroll', () => {
     const show = window.scrollY > 300;
@@ -364,25 +371,14 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
   }
 
   function scrollToRuleFromHash() {
-    const hash = window.location.hash.replace(/^#/, '');
-    if (!hash) return;
-    if (hash.startsWith('fr-') && currentLang !== 'fr') {
-      setLanguage('fr');
-    } else if (hash.startsWith('en-') && currentLang !== 'en') {
-      setLanguage('en');
-    }
-    const direct = document.getElementById(hash);
-    if (direct) {
-      direct.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      flashRule(direct);
-      return;
-    }
-    if (hash.startsWith('rule-')) {
-      const langTarget = document.getElementById(`${currentLang}-${hash}`);
-      if (langTarget) {
-        langTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        flashRule(langTarget);
-      }
+    const rawHash = window.location.hash.replace(/^#/, '');
+    if (!rawHash) return;
+    // Support both new #rule-103.2 / #chap-100 and legacy #fr-rule-103.2 / #en-chap-100 hashes
+    const normalized = rawHash.replace(/^(?:fr|en)-/, '');
+    const target = document.getElementById(rawHash) || document.getElementById(normalized);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      flashRule(target);
     }
   }
 
@@ -399,39 +395,35 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
     }
   });
 
-  function setLanguage(lang: 'en' | 'fr') {
-    currentLang = lang;
-    document.querySelectorAll<HTMLElement>('[data-lang-block]').forEach((el) => {
-      el.classList.toggle('hidden', el.dataset.langBlock !== lang);
-    });
-
-    switchBtns.forEach((btn) => {
-      const active = btn.dataset.switchLang === lang;
-      btn.classList.toggle('bg-rift-700/80', active);
-      btn.classList.toggle('ring-1', active);
-      btn.classList.toggle('ring-accent-spirit/60', active);
-      btn.classList.toggle('opacity-60', !active);
-    });
-
-    if (searchInput) {
-      searchInput.placeholder =
-        lang === 'en'
-          ? 'Search a rule (e.g. 103.2, legend, chain, shield...)'
-          : 'Rechercher une règle (ex: 103.2, légende, chaîne, bouclier...)';
-    }
-    if (copyToast) {
-      copyToast.textContent = lang === 'en' ? 'Rule copied!' : 'Règle copiée !';
-    }
-
-    filterRules(searchInput?.value || '');
+  function normalizeText(str: string): string {
+    return str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
-  switchBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const lang = btn.dataset.switchLang as 'en' | 'fr';
-      if (lang && lang !== currentLang) setLanguage(lang);
-    });
-  });
+  // Build search cache lazily on first search (avoids bloating SSR HTML with data-search attributes)
+  interface IndexedRule {
+    el: HTMLElement;
+    targets: HTMLElement[];
+    haystack: string;
+  }
+  interface IndexedChapter {
+    el: HTMLElement;
+    rules: IndexedRule[];
+  }
+  let searchIndex: IndexedChapter[] | null = null;
+
+  function getSearchIndex(): IndexedChapter[] {
+    if (searchIndex) return searchIndex;
+    if (!container) return [];
+    searchIndex = Array.from(container.querySelectorAll<HTMLElement>('[data-chapter]')).map((chEl) => ({
+      el: chEl,
+      rules: Array.from(chEl.querySelectorAll<HTMLElement>('[data-rule-item]')).map((el) => ({
+        el,
+        targets: Array.from(el.querySelectorAll<HTMLElement>('[data-highlight-target]')),
+        haystack: normalizeText(el.textContent || ''),
+      })),
+    }));
+    return searchIndex;
+  }
 
   function applyHighlight(el: HTMLElement, terms: string[]) {
     if (el.dataset.origHtml === undefined) {
@@ -486,44 +478,39 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
 
   let timer: ReturnType<typeof setTimeout>;
   function filterRules(query: string) {
-    const q = query.toLowerCase().trim();
-    const terms = q.split(/\s+/).filter(Boolean);
-    if (searchClear) searchClear.classList.toggle('hidden', terms.length === 0);
+    const rawTerms = query.trim().split(/\s+/).filter(Boolean);
+    const normTerms = rawTerms.map(normalizeText);
+    if (searchClear) searchClear.classList.toggle('hidden', normTerms.length === 0);
 
-    const container = document.querySelector<HTMLElement>(`[data-lang-container="${currentLang}"]`);
-    if (!container) return;
+    const chapters = getSearchIndex();
 
-    const chapters = container.querySelectorAll<HTMLElement>('[data-chapter]');
-    const ruleItems = container.querySelectorAll<HTMLElement>('[data-rule-item]');
-
-    if (terms.length === 0) {
-      ruleItems.forEach((el) => {
-        el.style.display = '';
-        el.querySelectorAll<HTMLElement>('[data-highlight-target]').forEach((t) => applyHighlight(t, []));
-      });
-      chapters.forEach((ch) => (ch.style.display = ''));
+    if (normTerms.length === 0) {
+      for (const ch of chapters) {
+        ch.el.style.display = '';
+        for (const rule of ch.rules) {
+          rule.el.style.display = '';
+          for (const t of rule.targets) applyHighlight(t, []);
+        }
+      }
       searchCount?.classList.add('hidden');
       noResults?.classList.add('hidden');
       return;
     }
 
     let matches = 0;
-    chapters.forEach((ch) => {
+    for (const ch of chapters) {
       let chMatches = 0;
-      ch.querySelectorAll<HTMLElement>('[data-rule-item]').forEach((el) => {
-        const haystack = el.dataset.search || '';
-        const hit = terms.every((term) => haystack.includes(term));
-        el.style.display = hit ? '' : 'none';
-        el.querySelectorAll<HTMLElement>('[data-highlight-target]').forEach((t) =>
-          applyHighlight(t, hit ? terms : [])
-        );
+      for (const rule of ch.rules) {
+        const hit = normTerms.every((term) => rule.haystack.includes(term));
+        rule.el.style.display = hit ? '' : 'none';
+        for (const t of rule.targets) applyHighlight(t, hit ? rawTerms : []);
         if (hit) {
           matches++;
           chMatches++;
         }
-      });
-      ch.style.display = chMatches > 0 ? '' : 'none';
-    });
+      }
+      ch.el.style.display = chMatches > 0 ? '' : 'none';
+    }
 
     if (searchCount) {
       searchCount.textContent = `${matches} ${currentLang === 'en' ? 'results' : 'résultat' + (matches > 1 ? 's' : '')}`;
@@ -543,30 +530,31 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
     searchInput?.focus();
   });
 
-  document.querySelectorAll<HTMLElement>('[data-copy-rule]').forEach((el) => {
-    el.addEventListener('click', async () => {
-      const row = el.closest<HTMLElement>('[data-rule-item]');
-      const ruleId = (el.dataset.copyRule || '').replace(/^rule-/, '');
-      const textParts = row
-        ? Array.from(row.querySelectorAll<HTMLElement>('[data-highlight-target]'))
-            .map((p) => (p.textContent || '').replace(/\s+/g, ' ').trim())
-            .filter(Boolean)
-        : [];
-      const textToCopy =
-        textParts.length > 0
-          ? `${ruleId}. ${textParts[0]}${textParts.length > 1 ? '\n' + textParts.slice(1).join('\n') : ''}`
-          : '';
-      if (!textToCopy) return;
-      try {
-        await navigator.clipboard.writeText(textToCopy);
-        if (copyToast) {
-          copyToast.classList.remove('opacity-0');
-          setTimeout(() => copyToast.classList.add('opacity-0'), 1400);
-        }
-      } catch {
-        // Ignore clipboard errors
+  // Event delegation for copy rule (1 listener instead of 3,200+ listeners!)
+  container?.addEventListener('click', async (e) => {
+    const target = (e.target as HTMLElement)?.closest<HTMLElement>('[data-copy-rule]');
+    if (!target) return;
+    const row = target.closest<HTMLElement>('[data-rule-item]');
+    const ruleId = (target.dataset.copyRule || '').replace(/^rule-/, '');
+    const textParts = row
+      ? Array.from(row.querySelectorAll<HTMLElement>('[data-highlight-target]'))
+          .map((p) => (p.textContent || '').replace(/\s+/g, ' ').trim())
+          .filter(Boolean)
+      : [];
+    const textToCopy =
+      textParts.length > 0
+        ? `${ruleId}. ${textParts[0]}${textParts.length > 1 ? '\n' + textParts.slice(1).join('\n') : ''}`
+        : '';
+    if (!textToCopy) return;
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      if (copyToast) {
+        copyToast.classList.remove('opacity-0');
+        setTimeout(() => copyToast.classList.add('opacity-0'), 1400);
       }
-    });
+    } catch {
+      // Ignore clipboard errors
+    }
   });
 
   const tocLinks = document.querySelectorAll<HTMLAnchorElement>('[data-toc-chapter]');
@@ -585,11 +573,53 @@ function splitRuleRefs(text: string, validIds: Set<string>) {
     },
     { rootMargin: '-20% 0px -70% 0px' }
   );
-  document.querySelectorAll<HTMLElement>('[data-chapter]').forEach((ch) => observer.observe(ch));
+  container?.querySelectorAll<HTMLElement>('[data-chapter]').forEach((ch) => observer.observe(ch));
 </script>
 
 <style is:global>
   html {
     scroll-behavior: smooth;
+  }
+  .rr-row {
+    @apply scroll-mt-28 rounded-lg px-1.5 sm:px-2.5 py-1.5 transition-colors hover:bg-rift-800/50 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 sm:gap-x-2.5 gap-y-0.5;
+  }
+  .rr-d1 {
+    @apply pl-2.5 sm:pl-6 border-l border-rift-700/40;
+  }
+  .rr-d2 {
+    @apply pl-3.5 sm:pl-9 border-l border-rift-700/30;
+  }
+  .rr-d3 {
+    @apply pl-4 sm:pl-12 border-l border-rift-700/25;
+  }
+  .rr-sec {
+    @apply mt-5 pt-3;
+  }
+  .rr-id {
+    @apply col-start-1 row-start-1 shrink-0 font-bold tabular-nums text-accent-spirit/90 hover:text-accent-forge select-all w-fit font-sans text-xs sm:text-sm sm:leading-relaxed;
+  }
+  .rr-sec > .rr-id {
+    @apply font-display text-base sm:text-lg;
+  }
+  .rr-body {
+    @apply col-start-1 row-start-2 sm:col-start-2 sm:row-start-1 min-w-0;
+  }
+  .rr-txt {
+    @apply leading-relaxed text-sm sm:text-[15px] break-words text-rift-200;
+  }
+  .rr-sec .rr-txt {
+    @apply font-display font-bold text-rift-50 text-base sm:text-lg;
+  }
+  .rr-ex {
+    @apply mt-2 text-xs sm:text-sm text-rift-300 bg-rift-900/70 border-l-2 border-[#7c8ce4]/60 px-3 py-2 rounded-r-lg leading-relaxed break-words;
+  }
+  .rr-ref {
+    @apply text-accent-spirit underline decoration-accent-spirit/40 hover:decoration-accent-spirit font-medium;
+  }
+  .rr-cp {
+    @apply col-start-2 sm:col-start-3 row-start-1 row-span-2 sm:row-span-1 shrink-0 self-start mt-0.5 p-1.5 rounded-lg text-rift-400 hover:text-accent-spirit hover:bg-rift-700/60 opacity-60 sm:opacity-0 focus:opacity-100 transition-all;
+  }
+  .rr-row:hover .rr-cp {
+    @apply sm:opacity-100;
   }
 </style>

@@ -1,4 +1,11 @@
 ---
 export const prerender = false;
-return Astro.redirect('/rules/base', 301);
+
+Astro.response.headers.set('Vary', 'Cookie');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const savedLang = Astro.cookies.get('rules_lang')?.value;
+const target = savedLang === 'en' ? '/rules/en/base' : '/rules/base';
+
+return Astro.redirect(target, 302);
 ---

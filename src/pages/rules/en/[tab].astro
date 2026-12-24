@@ -1,0 +1,26 @@
+---
+export const prerender = false;
+
+import RulesPageView from '../../../components/RulesPageView.astro';
+
+const { tab } = Astro.params;
+
+if (tab === 'errata') {
+  return Astro.redirect('/rules/errata', 301);
+}
+
+const validTabs = ['base', 'tournoi'] as const;
+type EnTabType = (typeof validTabs)[number];
+
+if (!tab || !validTabs.includes(tab as EnTabType)) {
+  return Astro.redirect('/rules/en/base', 301);
+}
+
+// Cache navigateur uniquement (pas de cache CDN public pour éviter les conflits de session)
+Astro.response.headers.set('Cache-Control', 'private, max-age=60');
+
+// Mémoriser le choix EN côté serveur
+Astro.cookies.set('rules_lang', 'en', { path: '/', maxAge: 31536000, sameSite: 'lax' });
+---
+
+<RulesPageView tab={tab as EnTabType} lang="en" />

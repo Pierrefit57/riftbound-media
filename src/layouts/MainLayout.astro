@@ -8,6 +8,7 @@ interface Props {
   petalMode?: 'full' | 'sides';
   petals?: boolean;
   noindex?: boolean;
+  lang?: 'fr' | 'en';
 }
 
 const { 
@@ -19,6 +20,7 @@ const {
   petalMode = 'full', 
   petals = false,
   noindex = false,
+  lang = 'fr',
 } = Astro.props;
 const resolvedImage = image || '/og/home.jpg?v=2';
 const isLocalOgBanner = resolvedImage.startsWith('/og/');
@@ -26,12 +28,15 @@ const currentPath = Astro.url.pathname;
 const user = Astro.locals.user;
 const profile = Astro.locals.profile;
 
+const savedRulesLang = Astro.cookies.get('rules_lang')?.value;
+const rulesNavHref = savedRulesLang === 'en' ? '/rules/en/base' : '/rules/base';
+
 const navLinks = [
-  { href: '/', label: 'Accueil' },
-  { href: '/news', label: 'Actualités' },
-  { href: '/rules', label: 'Règles' },
-  { href: '/calendar', label: 'Calendrier' },
-  { href: '/map', label: 'Carte' },
+  { href: '/', label: 'Accueil', matchPrefix: '/' },
+  { href: '/news', label: 'Actualités', matchPrefix: '/news' },
+  { href: rulesNavHref, label: 'Règles', matchPrefix: '/rules' },
+  { href: '/calendar', label: 'Calendrier', matchPrefix: '/calendar' },
+  { href: '/map', label: 'Carte', matchPrefix: '/map' },
 ];
 
 import { proxyUrl } from '../lib/proxy';
@@ -96,7 +101,7 @@ const ongoingMeta = ongoingEvent ? getOngoingMeta(ongoingEvent) : null;
 ---
 
 <!doctype html>
-<html lang="fr" class="bg-rift-900 overflow-x-clip">
+<html lang={lang} class="bg-rift-900 overflow-x-clip">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -113,6 +118,7 @@ const ongoingMeta = ongoingEvent ? getOngoingMeta(ongoingEvent) : null;
     <meta name="description" content={description} />
     <meta name="keywords" content="Riftbound, TCG, Jeu de cartes, Riftbound Media, JCC Riftbound, Communauté française, Tournois Riftbound, Origins, Spiritforged" />
     <link rel="canonical" href={canonicalURL} />
+    <slot name="head" />
     {noindex ? (
       <meta name="robots" content="noindex, nofollow" />
     ) : (
@@ -485,7 +491,7 @@ const ongoingMeta = ongoingEvent ? getOngoingMeta(ongoingEvent) : null;
                 href={link.href}
                 class:list={[
                   'nav-link px-1.5 lg:px-3 xl:px-5 pt-2.5 pb-4 text-sm lg:text-base font-medium whitespace-nowrap transition-all duration-200',
-                  currentPath === link.href || (link.href !== '/' && currentPath.startsWith(link.href))
+                  currentPath === link.matchPrefix || (link.matchPrefix !== '/' && currentPath.startsWith(link.matchPrefix))
                     ? 'nav-link-active text-accent-spirit'
                     : 'text-rift-300 hover:text-accent-spirit',
                 ]}
@@ -574,7 +580,7 @@ const ongoingMeta = ongoingEvent ? getOngoingMeta(ongoingEvent) : null;
               href={link.href}
               class:list={[
                 'block px-4 py-3 rounded-xl text-base font-medium transition-all duration-200',
-                currentPath === link.href || (link.href !== '/' && currentPath.startsWith(link.href))
+                currentPath === link.matchPrefix || (link.matchPrefix !== '/' && currentPath.startsWith(link.matchPrefix))
                   ? 'text-accent-spirit bg-accent-spirit/10 border border-accent-spirit/20 font-semibold'
                   : 'text-rift-200 hover:text-accent-spirit hover:bg-rift-800/60',
               ]}
@@ -717,7 +723,7 @@ const ongoingMeta = ongoingEvent ? getOngoingMeta(ongoingEvent) : null;
             <h4 class="text-xs font-display font-semibold uppercase tracking-widest text-accent-spirit mb-4">Contenu</h4>
             <ul class="space-y-2.5">
               <li><a href="/news" class="text-sm text-rift-500 hover:text-accent-spirit transition-colors duration-200">Actualités</a></li>
-              <li><a href="/rules" class="text-sm text-rift-500 hover:text-accent-spirit transition-colors duration-200">Règles du Jeu</a></li>
+              <li><a href={rulesNavHref} class="text-sm text-rift-500 hover:text-accent-spirit transition-colors duration-200">Règles du Jeu</a></li>
               <li><a href="/calendar" class="text-sm text-rift-500 hover:text-accent-spirit transition-colors duration-200">Calendrier</a></li>
               <li><a href="/map" class="text-sm text-rift-500 hover:text-accent-spirit transition-colors duration-200">Carte</a></li>
             </ul>
