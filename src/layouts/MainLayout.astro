@@ -110,6 +110,33 @@ const ongoingMeta = ongoingEvent ? getOngoingMeta(ongoingEvent) : null;
     <link rel="apple-touch-icon" href="/favicon-192.png" />
     <meta name="generator" content={Astro.generator} />
     <meta name="google-site-verification" content="W29uyPBUbZMap2eBaByU1u6vG4HobqjMpdvHK40DfpI" />
+    <!-- Guard React islands against browser translation (Chrome/Google Translate) DOM mutations -->
+    <script is:inline>
+      if (typeof Node === 'function' && Node.prototype) {
+        var originalRemoveChild = Node.prototype.removeChild;
+        Node.prototype.removeChild = function (child) {
+          if (child && child.parentNode !== this) {
+            return child;
+          }
+          return originalRemoveChild.apply(this, arguments);
+        };
+
+        var originalInsertBefore = Node.prototype.insertBefore;
+        Node.prototype.insertBefore = function (newNode, referenceNode) {
+          if (referenceNode && referenceNode.parentNode !== this) {
+            var ref = referenceNode;
+            while (ref && ref.parentNode && ref.parentNode !== this) {
+              ref = ref.parentNode;
+            }
+            if (ref && ref.parentNode === this) {
+              return originalInsertBefore.call(this, newNode, ref);
+            }
+            return originalInsertBefore.call(this, newNode, null);
+          }
+          return originalInsertBefore.apply(this, arguments);
+        };
+      }
+    </script>
     <script defer src="https://cloud.umami.is/script.js" data-website-id="6e0efd70-2bb1-4ffa-99a8-b7c457b3acb7"></script>
 
     <!-- Primary Meta Tags -->

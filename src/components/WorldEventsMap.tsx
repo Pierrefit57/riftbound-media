@@ -1111,7 +1111,10 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
             {/* Top-left control: stacked header bar on mobile so map stays 100% unobstructed, floating overlay on sm+ */}
             <div className="px-2.5 py-2 border-b border-rift-700/35 bg-rift-950/60 flex items-center justify-center sm:block sm:p-0 sm:border-0 sm:bg-transparent sm:absolute sm:top-3 sm:left-3 sm:z-20">
               {selectedCountry ? (
-                <div className="inline-flex items-center gap-2 px-3 py-1 sm:py-1.5 rounded-lg bg-rift-950/90 border border-rift-700/60 backdrop-blur-sm">
+                <div
+                  key="selected-country"
+                  className="inline-flex items-center gap-2 px-3 py-1 sm:py-1.5 rounded-lg bg-rift-950/90 border border-rift-700/60 backdrop-blur-sm"
+                >
                   <img
                     src={getFlagUrl(selectedCountry)}
                     alt={selectedCountry}
@@ -1125,11 +1128,12 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                     onClick={resetToWorld}
                     className="ml-1 pl-2 border-l border-rift-700/60 text-[11px] text-rift-400 hover:text-rift-100 transition-colors"
                   >
-                    Vue monde
+                    <span>Vue monde</span>
                   </button>
                 </div>
               ) : (
                 <div
+                  key="region-views"
                   className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-rift-950/85 border border-rift-700/45 backdrop-blur-sm"
                   role="group"
                   aria-label="Zoom par région"
@@ -1153,7 +1157,7 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                             <span className="hidden sm:inline">Asie-Pacifique</span>
                           </>
                         ) : (
-                          REGION_VIEWS[key].label
+                          <span>{REGION_VIEWS[key].label}</span>
                         )}
                       </button>
                     );
@@ -1174,7 +1178,8 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
 
             <svg
               viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
-              className={`w-full h-auto block ${
+              translate="no"
+              className={`notranslate w-full h-auto block ${
                 transform.zoom > 1
                   ? isDragging
                     ? 'cursor-grabbing touch-none'
@@ -1466,7 +1471,7 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                 }}
               >
                 {hoveredPin ? (
-                  <div className="space-y-0.5">
+                  <div key="tooltip-pin" className="space-y-0.5">
                     <div className="flex items-center gap-2">
                       <img
                         src={getFlagUrl(hoveredPin.iso2)}
@@ -1477,19 +1482,20 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                         {hoveredPin.cityLabel}
                       </span>
                       <span className="text-[11px] text-rift-400 tabular-nums ml-auto">
-                        {hoveredPin.events.length} {hoveredPin.events.length > 1 ? 'events' : 'event'}
+                        {`${hoveredPin.events.length} ${hoveredPin.events.length > 1 ? 'events' : 'event'}`}
                       </span>
                     </div>
                     <p className="text-[11px] text-rift-300 truncate">
-                      {hoveredPin.events[0].title}
+                      <span>{hoveredPin.events[0].title}</span>
                     </p>
                     <p className="text-[10px] text-rift-400 tabular-nums">
-                      {formatDateRange(hoveredPin.events[0].start_date, hoveredPin.events[0].end_date)} ·{' '}
-                      {selectedCountry === hoveredPin.iso2 ? 'Cliquer pour voir' : 'Cliquer pour zoomer'}
+                      <span>{formatDateRange(hoveredPin.events[0].start_date, hoveredPin.events[0].end_date)}</span>
+                      <span>{' · '}</span>
+                      <span>{selectedCountry === hoveredPin.iso2 ? 'Cliquer pour voir' : 'Cliquer pour zoomer'}</span>
                     </p>
                   </div>
                 ) : hoveredCountryInfo ? (
-                  <div className="space-y-0.5">
+                  <div key="tooltip-country" className="space-y-0.5">
                     <div className="flex items-center gap-2">
                       <img
                         src={getFlagUrl(hoveredCountryInfo.iso2)}
@@ -1501,8 +1507,9 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                       </span>
                     </div>
                     <p className="text-[11px] text-rift-300 tabular-nums">
-                      {hoveredCountryInfo.count}{' '}
-                      {hoveredCountryInfo.count > 1 ? 'événements à venir' : 'événement à venir'}
+                      <span>
+                        {`${hoveredCountryInfo.count} ${hoveredCountryInfo.count > 1 ? 'événements à venir' : 'événement à venir'}`}
+                      </span>
                     </p>
                   </div>
                 ) : null}
@@ -1525,7 +1532,8 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
               <button
                 type="button"
                 onClick={() => handleZoomStep(1.45)}
-                className="w-7 h-7 flex items-center justify-center rounded text-rift-300 hover:text-rift-50 hover:bg-rift-800/70 transition-colors text-sm font-medium"
+                translate="no"
+                className="notranslate w-7 h-7 flex items-center justify-center rounded text-rift-300 hover:text-rift-50 hover:bg-rift-800/70 transition-colors text-sm font-medium"
                 aria-label="Zoomer"
                 title="Zoomer"
               >
@@ -1535,7 +1543,8 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                 type="button"
                 onClick={() => handleZoomStep(1 / 1.45)}
                 disabled={transform.zoom <= 1.01}
-                className="w-7 h-7 flex items-center justify-center rounded text-rift-300 hover:text-rift-50 hover:bg-rift-800/70 disabled:opacity-35 disabled:pointer-events-none transition-colors text-sm font-medium"
+                translate="no"
+                className="notranslate w-7 h-7 flex items-center justify-center rounded text-rift-300 hover:text-rift-50 hover:bg-rift-800/70 disabled:opacity-35 disabled:pointer-events-none transition-colors text-sm font-medium"
                 aria-label="Dézoomer"
                 title="Dézoomer"
               >
@@ -1644,7 +1653,7 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
           {/* Panel header */}
           <div className="px-5 py-4 border-b border-rift-700/40 flex items-center justify-between gap-3">
             {selectedCountry ? (
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div key="panel-country" className="flex items-center gap-2.5 min-w-0">
                 <img
                   src={getFlagUrl(selectedCountry)}
                   alt={selectedCountry}
@@ -1652,21 +1661,22 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                 />
                 <div className="min-w-0">
                   <h2 className="text-sm font-display font-semibold text-rift-50 truncate">
-                    {selectedCountryName || selectedCountry}
+                    <span>{selectedCountryName || selectedCountry}</span>
                   </h2>
                   <p className="text-xs text-rift-400 tabular-nums">
-                    {panelEvents.length}{' '}
-                    {panelEvents.length > 1 ? 'événements à venir' : 'événement à venir'}
+                    <span>
+                      {`${panelEvents.length} ${panelEvents.length > 1 ? 'événements à venir' : 'événement à venir'}`}
+                    </span>
                   </p>
                 </div>
               </div>
             ) : (
-              <div>
+              <div key="panel-all">
                 <h2 className="text-sm font-display font-semibold text-rift-50">
-                  Prochains rendez-vous
+                  <span>Prochains rendez-vous</span>
                 </h2>
                 <p className="text-xs text-rift-400 tabular-nums">
-                  {panelEvents.length} événements · {activeCountries.length} pays
+                  <span>{`${panelEvents.length} événements · ${activeCountries.length} pays`}</span>
                 </p>
               </div>
             )}
@@ -1677,7 +1687,7 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                 onClick={resetToWorld}
                 className="text-xs text-rift-400 hover:text-rift-100 transition-colors shrink-0"
               >
-                Tout voir
+                <span>Tout voir</span>
               </button>
             )}
           </div>
@@ -1787,7 +1797,7 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
               Sorties mondiales & événements en ligne
             </h2>
             <span className="text-xs text-rift-400 tabular-nums">
-              {globalEvents.length} {globalEvents.length > 1 ? 'dates' : 'date'}
+              {`${globalEvents.length} ${globalEvents.length > 1 ? 'dates' : 'date'}`}
             </span>
           </div>
 
@@ -1847,7 +1857,7 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
               <div className="flex items-center justify-between mb-3 px-1">
                 <div className="flex items-center gap-2 text-xs text-rift-200">
                   <span className="font-display font-semibold text-sm text-rift-50">
-                    {modalEvents.length} événements dans cette ville
+                    {`${modalEvents.length} événements dans cette ville`}
                   </span>
                 </div>
                 <button
@@ -1924,7 +1934,7 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                               alt={evIso2}
                               className="w-3.5 h-2.5 rounded-[2px] object-cover"
                             />
-                            {evCountryName || evIso2}
+                            <span>{evCountryName || evIso2}</span>
                           </span>
                         )}
                         {evSet && (
@@ -2045,4 +2055,52 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
   );
 };
 
-export default WorldEventsMap;
+class MapErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; retryCount: number }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, retryCount: 0 };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error('[WorldEventsMap] Render error caught:', error);
+    // Auto-recover once if a browser translator mutated DOM nodes mid-render
+    if (this.state.retryCount < 2) {
+      this.setState((prev) => ({ hasError: false, retryCount: prev.retryCount + 1 }));
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="rounded-2xl bg-[#070d1f] border border-rift-700/45 p-8 text-center space-y-3">
+          <p className="text-sm text-rift-200">
+            La carte a rencontré une erreur d&apos;affichage (souvent liée à la traduction automatique du navigateur).
+          </p>
+          <button
+            type="button"
+            onClick={() => this.setState((prev) => ({ hasError: false, retryCount: prev.retryCount + 1 }))}
+            className="inline-flex items-center px-4 py-2 rounded-lg bg-accent-spirit text-rift-950 text-xs font-semibold hover:bg-accent-spirit/90 transition-colors"
+          >
+            Recharger la carte
+          </button>
+        </div>
+      );
+    }
+    return <React.Fragment key={this.state.retryCount}>{this.props.children}</React.Fragment>;
+  }
+}
+
+const WorldEventsMapWithBoundary: React.FC<Props> = (props) => (
+  <MapErrorBoundary>
+    <WorldEventsMap {...props} />
+  </MapErrorBoundary>
+);
+
+export default WorldEventsMapWithBoundary;
