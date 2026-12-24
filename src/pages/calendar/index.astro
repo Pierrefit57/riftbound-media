@@ -6,6 +6,7 @@ import CalendarView from '../../components/CalendarView.tsx';
 import { proxyUrl } from '../../lib/proxy';
 import { getCachedCalendarEvents } from '../../lib/calendarCache';
 import { loadGameSets } from '../../lib/gameSets';
+import { getCountryNameFr, ISO2_TO_NUMERIC } from '../../lib/worldGeo';
 
 // Cache navigateur uniquement (pas de cache CDN public pour éviter les conflits de session)
 Astro.response.headers.set('Cache-Control', 'private, max-age=60');
@@ -26,6 +27,7 @@ const isAdmin = Astro.locals.profile?.role === 'admin';
 const todayParisYMD = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 const upcomingEvents = calendarEvents
   .filter((e) => {
+    if (!e.start_date) return false;
     const ref = e.end_date || e.start_date;
     return ref ? new Date(ref).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }) >= todayParisYMD : false;
   })
@@ -34,16 +36,58 @@ const upcomingEvents = calendarEvents
 const normalizeCountryCode = (country: string | null | undefined) => {
   if (!country) return undefined;
   const c = country.trim().toUpperCase();
-  if (c === 'UK') return 'GB';
-  if (c === 'USA') return 'US';
-  return c;
+  const mapped = c === 'UK' ? 'GB' : c === 'USA' ? 'US' : c;
+  return mapped in ISO2_TO_NUMERIC ? mapped : undefined;
 };
+
+const isOnlineLocationText = (loc: string) =>
+  /^(en ligne|online|twitch|discord|virtuel|virtual|world|monde|mondial)$/i.test(loc);
 
 const eventsJsonLd = upcomingEvents.length > 0 ? {
   "@context": "https://schema.org",
   "@type": "ItemList",
   "itemListElement": upcomingEvents.map((e, idx) => {
     const addressCountry = normalizeCountryCode(e.country);
+    const locationText = e.location?.trim() || '';
+    const eventPageUrl = `https://www.riftbound-media.fr/calendar?event=${e.id}`;
+    const trimmedExternalUrl = e.url?.trim() || '';
+    const virtualUrl = /^https?:\/\//i.test(trimmedExternalUrl) ? trimmedExternalUrl : eventPageUrl;
+
+    const hasPhysicalLocation = Boolean(locationText) && !isOnlineLocationText(locationText);
+
+    const locationSchema = hasPhysicalLocation
+      ? {
+          "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+          "location": {
+            "@type": "Place",
+            "name": locationText,
+            "address": {
+              "@type": "PostalAddress",
+              "addressLocality": locationText,
+              ...(addressCountry ? { "addressCountry": addressCountry } : {})
+            }
+          }
+        }
+      : addressCountry && !locationText
+        ? {
+            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+            "location": {
+              "@type": "Place",
+              "name": getCountryNameFr(addressCountry),
+              "address": {
+                "@type": "PostalAddress",
+                "addressCountry": addressCountry
+              }
+            }
+          }
+        : {
+            "eventAttendanceMode": "https://schema.org/OnlineEventAttendanceMode",
+            "location": {
+              "@type": "VirtualLocation",
+              "url": virtualUrl
+            }
+          };
+
     return {
       "@type": "ListItem",
       "position": idx + 1,
@@ -52,21 +96,11 @@ const eventsJsonLd = upcomingEvents.length > 0 ? {
         "name": e.title,
         "eventStatus": "https://schema.org/EventScheduled",
         "startDate": e.start_date,
-        ...(e.end_date ? { "endDate": e.end_date } : {}),
+        "endDate": e.end_date || e.start_date,
         ...(e.description ? { "description": e.description } : {}),
-        ...(e.location ? {
-          "location": {
-            "@type": "Place",
-            "name": e.location,
-            "address": {
-              "@type": "PostalAddress",
-              "addressLocality": e.location,
-              ...(addressCountry ? { "addressCountry": addressCountry } : {})
-            }
-          }
-        } : {}),
+        ...locationSchema,
         ...(e.image_url ? { "image": e.image_url } : {}),
-        "url": `https://www.riftbound-media.fr/calendar?event=${e.id}`
+        "url": eventPageUrl
       }
     };
   })
