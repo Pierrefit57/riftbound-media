@@ -1104,9 +1104,9 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
   return (
     <div className="space-y-8">
       {/* Main 2-column workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_380px] gap-6 items-stretch">
         {/* Map stage */}
-        <div className="lg:col-span-8">
+        <div className="min-w-0">
           <div className="relative rounded-2xl bg-[#070d1f] border border-rift-700/45 overflow-hidden select-none">
             {/* Top-left control: stacked header bar on mobile so map stays 100% unobstructed, floating overlay on sm+ */}
             <div className="px-2.5 py-2 border-b border-rift-700/35 bg-rift-950/60 flex items-center justify-center sm:block sm:p-0 sm:border-0 sm:bg-transparent sm:absolute sm:top-3 sm:left-3 sm:z-20">
@@ -1649,7 +1649,8 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
         </div>
 
         {/* Right editorial panel */}
-        <aside className="lg:col-span-4 rounded-2xl bg-rift-900/60 border border-rift-700/45 overflow-hidden flex flex-col lg:max-h-[490px]">
+        <div className="lg:relative min-w-0">
+          <aside className="rounded-2xl bg-rift-900/60 border border-rift-700/45 overflow-hidden flex flex-col lg:absolute lg:inset-0">
           {/* Panel header */}
           <div className="px-5 py-4 border-b border-rift-700/40 flex items-center justify-between gap-3">
             {selectedCountry ? (
@@ -1786,7 +1787,8 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
               })
             )}
           </div>
-        </aside>
+          </aside>
+        </div>
       </div>
 
       {/* Quiet section for worldwide / online releases */}
