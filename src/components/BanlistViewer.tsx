@@ -90,6 +90,7 @@ export default function BanlistViewer({ updatedAt, waves, entries }: Props) {
   const renderCardTile = (entry: BanEntry) => {
     const is2v2Only = entry.formats.length === 1 && entry.formats[0] === '2v2';
     const isBattlefield = entry.category === 'battlefield';
+    const bannedLabel = isBattlefield ? 'Banni' : 'Bannie';
 
     return (
       <button
@@ -116,7 +117,7 @@ export default function BanlistViewer({ updatedAt, waves, entries }: Props) {
               </span>
             ) : (
               <span className="px-2 py-0.5 rounded-md text-[10px] font-display font-bold uppercase tracking-wider bg-red-500/90 text-white shadow">
-                Banni
+                {bannedLabel}
               </span>
             )}
           </div>
@@ -320,7 +321,7 @@ export default function BanlistViewer({ updatedAt, waves, entries }: Props) {
                 <p className="text-sm font-display font-bold text-rift-100 group-hover:text-accent-spirit transition-colors">
                   {wave.label}
                 </p>
-                <p className="text-xs text-rift-400 mt-0.5">Effectif le {wave.effectiveDate}</p>
+                <p className="text-xs text-rift-400 mt-0.5">Effective le {wave.effectiveDate}</p>
               </div>
               <span className="text-accent-spirit text-sm group-hover:translate-x-0.5 transition-transform">→</span>
             </a>
@@ -375,7 +376,7 @@ export default function BanlistViewer({ updatedAt, waves, entries }: Props) {
 
                   <h3 className="text-2xl font-display font-bold text-rift-50">{selectedCard.name}</h3>
                   <p className="text-xs text-rift-400">
-                    Banni depuis le <span className="text-rift-200 font-medium">{selectedCard.effectiveDate}</span>
+                    {selectedCard.category === 'battlefield' ? 'Banni' : 'Bannie'} depuis le <span className="text-rift-200 font-medium">{selectedCard.effectiveDate}</span>
                   </p>
                   <p className="text-sm text-rift-200 leading-relaxed pt-1">{selectedCard.reason}</p>
                 </div>

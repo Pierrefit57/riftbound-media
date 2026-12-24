@@ -3,24 +3,27 @@
   "waves": [
     {
       "id": "nov-2026",
-      "label": "Banlist Radiance",
+      "articleNumber": 79,
+      "label": "BANLIST Radiance",
       "effectiveDate": "23 novembre 2026",
       "articleUrl": "/news/79",
       "articleTitle": "BANLIST Radiance"
     },
     {
       "id": "jul-2026",
-      "label": "Update Juillet 2026",
+      "articleNumber": 47,
+      "label": "Banlist Vendetta",
       "effectiveDate": "24 juillet 2026",
       "articleUrl": "/news/47",
-      "articleTitle": "BANS : Update du 17 Juillet"
+      "articleTitle": "Banlist Vendetta"
     },
     {
       "id": "mar-2026",
-      "label": "Première Banlist",
+      "articleNumber": 24,
+      "label": "Banlist Spiritforged",
       "effectiveDate": "31 mars 2026",
       "articleUrl": "/news/24",
-      "articleTitle": "Bans : Update du 30 Mars !"
+      "articleTitle": "Banlist Spiritforged"
     }
   ],
   "entries": [

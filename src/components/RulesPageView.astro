@@ -172,10 +172,37 @@ if (activeTab === 'base') {
     }
   ];
 } else if (activeTab === 'bans') {
-  banlistData = (await import('../data/banlist.json')).default as {
+  const rawBanlist = (await import('../data/banlist.json')).default as {
     updatedAt: string;
-    waves: BanWave[];
+    waves: Array<BanWave & { articleNumber?: number }>;
     entries: BanEntry[];
+  };
+  const articleNumbers = rawBanlist.waves
+    .map((w) => w.articleNumber)
+    .filter((n): n is number => typeof n === 'number');
+
+  let titleByNumber = new Map<number, string>();
+  if (articleNumbers.length > 0) {
+    const { data: banArticles } = await supabase
+      .from('articles')
+      .select('article_number, title')
+      .in('article_number', articleNumbers);
+    for (const a of banArticles || []) {
+      if (a.article_number && a.title) titleByNumber.set(a.article_number, a.title);
+    }
+  }
+
+  banlistData = {
+    updatedAt: rawBanlist.updatedAt,
+    entries: rawBanlist.entries,
+    waves: rawBanlist.waves.map((w) => {
+      const liveTitle = w.articleNumber ? titleByNumber.get(w.articleNumber) : undefined;
+      return {
+        ...w,
+        label: liveTitle || w.label,
+        articleTitle: liveTitle || w.articleTitle,
+      };
+    }),
   };
 }
 
@@ -198,9 +225,16 @@ const hasLangAlternate = activeTab === 'base' || activeTab === 'tournoi';
 const frHref = `/rules/${activeTab}`;
 const enHref = `/rules/en/${activeTab}`;
 const siteOrigin = 'https://www.riftbound-media.fr';
+const ogImageByTab: Record<'base' | 'tournoi' | 'errata' | 'bans', string> = {
+  base: '/og/rules.jpg',
+  tournoi: '/og/rules-tournoi.jpg',
+  errata: '/og/rules-errata.jpg',
+  bans: '/og/rules-bans.jpg',
+};
+const ogImage = ogImageByTab[activeTab];
 ---
 
-<MainLayout title={meta.title} description={meta.description} image="/og/rules.jpg" petalMode="sides" lang={lang}>
+<MainLayout title={meta.title} description={meta.description} image={ogImage} petalMode="sides" lang={lang}>
   {hasLangAlternate && (
     <Fragment slot="head">
       <link rel="alternate" hreflang="fr" href={`${siteOrigin}${frHref}`} />
