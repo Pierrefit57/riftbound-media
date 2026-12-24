@@ -364,6 +364,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const selectedImgAttrs = editor.getAttributes('image') as {
     width?: string | null;
     align?: string | null;
+    alt?: string | null;
   };
 
   const handleSetLink = () => {
@@ -939,6 +940,17 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 {a.label}
               </button>
             ))}
+            <div className="w-px h-3.5 bg-rift-800 mx-1" />
+            <label className="inline-flex items-center gap-1.5 text-rift-400">
+              <span className="font-semibold">Alt :</span>
+              <input
+                type="text"
+                value={selectedImgAttrs.alt || ''}
+                onChange={(e) => editor.chain().setImageAttributes({ alt: e.target.value }).run()}
+                placeholder="Nom de la carte / description..."
+                className="w-44 sm:w-56 px-2 py-0.5 rounded bg-rift-900 border border-rift-700 text-rift-100 placeholder-rift-500 focus:border-accent-spirit focus:outline-none text-[11px]"
+              />
+            </label>
             <button
               type="button"
               onClick={() => editor.chain().focus().deleteSelection().run()}

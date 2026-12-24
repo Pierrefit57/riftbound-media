@@ -28,7 +28,7 @@ declare module '@tiptap/core' {
       insertTcgIcon: (filename: string) => ReturnType;
     };
     articleImage: {
-      setImageAttributes: (attrs: { width?: string | null; align?: string | null }) => ReturnType;
+      setImageAttributes: (attrs: { width?: string | null; align?: string | null; alt?: string | null }) => ReturnType;
     };
     voletBlock: {
       insertVoletBlock: (title?: string) => ReturnType;

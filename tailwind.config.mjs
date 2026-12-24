@@ -116,6 +116,14 @@ export default {
             typography: {
                 DEFAULT: {
                     css: {
+                        'h2, h3': {
+                            fontFamily: 'inherit',
+                            fontWeight: '700',
+                            lineHeight: '1.75',
+                        },
+                        'h2 strong, h3 strong': {
+                            fontWeight: '700',
+                        },
                         'blockquote p:first-of-type::before': { content: 'none' },
                         'blockquote p:last-of-type::after': { content: 'none' },
                         'u, ins': {
