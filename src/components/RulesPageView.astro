@@ -281,29 +281,29 @@ const ogImage = ogImageByTab[activeTab];
       </p>
     </div>
 
-    <!-- Tabs Navigation — preserves active language -->
-    <div class="flex flex-wrap justify-center gap-2 mb-10">
+    <!-- Tabs Navigation — 2x2 grid on mobile, 4-in-a-row on desktop -->
+    <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-center gap-2 max-w-md sm:max-w-none mx-auto mb-10">
       <a
         href={tabBaseHref}
-        class={`tab-btn w-48 px-2 py-2.5 rounded-xl font-display font-bold text-sm transition-all duration-300 border border-transparent text-center ${activeTab === 'base' ? 'active' : ''}`}
+        class={`tab-btn w-full sm:w-48 px-2 py-2.5 rounded-xl font-display font-bold text-sm transition-all duration-300 border border-transparent text-center ${activeTab === 'base' ? 'active' : ''}`}
       >
         {isFr ? 'Règles de base' : 'Core Rules'}
       </a>
       <a
         href={tabTournoiHref}
-        class={`tab-btn w-48 px-2 py-2.5 rounded-xl font-display font-bold text-sm transition-all duration-300 border border-transparent text-center ${activeTab === 'tournoi' ? 'active' : ''}`}
+        class={`tab-btn w-full sm:w-48 px-2 py-2.5 rounded-xl font-display font-bold text-sm transition-all duration-300 border border-transparent text-center ${activeTab === 'tournoi' ? 'active' : ''}`}
       >
         {isFr ? 'Règles de tournoi' : 'Tournament Rules'}
       </a>
       <a
         href="/rules/errata"
-        class={`tab-btn w-48 px-2 py-2.5 rounded-xl font-display font-bold text-sm transition-all duration-300 border border-transparent text-center ${activeTab === 'errata' ? 'active' : ''}`}
+        class={`tab-btn w-full sm:w-48 px-2 py-2.5 rounded-xl font-display font-bold text-sm transition-all duration-300 border border-transparent text-center ${activeTab === 'errata' ? 'active' : ''}`}
       >
         Errata et FAQ
       </a>
       <a
         href="/rules/bans"
-        class={`tab-btn w-48 px-2 py-2.5 rounded-xl font-display font-bold text-sm transition-all duration-300 border border-transparent text-center ${activeTab === 'bans' ? 'active' : ''}`}
+        class={`tab-btn w-full sm:w-48 px-2 py-2.5 rounded-xl font-display font-bold text-sm transition-all duration-300 border border-transparent text-center ${activeTab === 'bans' ? 'active' : ''}`}
       >
         Bans
       </a>
