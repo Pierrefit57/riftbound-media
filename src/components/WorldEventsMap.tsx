@@ -64,7 +64,7 @@ function getEventTier(event: MapEvent): Exclude<TierKey, 'all'> {
   if (title.includes('worlds') || /^rc\s*[:\-]/.test(title) || title.includes('regional championship')) {
     return 'major';
   }
-  if (/^rr\s*[:\-]/.test(title) || /^rq\s*[:\-]/.test(title)) {
+  if (/^rbr\s*[:\-]/.test(title) || /^rr\s*[:\-]/.test(title) || /^rq\s*[:\-]/.test(title)) {
     return 'rr';
   }
   if (title.includes('showdown')) {
@@ -81,8 +81,8 @@ function getTierShortBadge(event: MapEvent): { label: string; className: string 
   if (/^rc\s*[:\-]/.test(title)) {
     return { label: 'RC', className: 'bg-[#b8294a]/20 text-[#f27d96] border-[#c83254]/45' };
   }
-  if (/^rr\s*[:\-]/.test(title)) {
-    return { label: 'RR', className: 'bg-[#E9870F]/15 text-[#f3a43b] border-[#E9870F]/35' };
+  if (/^rbr\s*[:\-]/.test(title) || /^rr\s*[:\-]/.test(title) || /^rq\s*[:\-]/.test(title)) {
+    return { label: 'RBR', className: 'bg-[#E9870F]/15 text-[#f3a43b] border-[#E9870F]/35' };
   }
   if (title.includes('showdown')) {
     return { label: 'Showdown', className: 'bg-[#7c8ce4]/15 text-[#a7b3f5] border-[#7c8ce4]/35' };
@@ -1569,7 +1569,7 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                   },
                   {
                     key: 'rr' as const,
-                    label: 'RR',
+                    label: 'RBR',
                     activeClass: 'bg-[#E9870F]/20 text-[#ffd299] border-[#E9870F]/50',
                     icon: (
                       <svg className="w-3 h-3.5 shrink-0" viewBox="-8 -20 16 21" aria-hidden="true">
