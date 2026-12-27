@@ -13,6 +13,7 @@ export interface CachedCalendarEvent {
   all_day: boolean | null;
   image_position: string | null;
   type: string | null;
+  is_draft?: boolean | null;
 }
 
 export interface OngoingEventSummary {
@@ -56,10 +57,20 @@ export async function getCachedCalendarEvents(): Promise<{
 
   eventsInFlight = (async () => {
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('calendar_events')
-        .select('id, title, description, start_date, end_date, location, image_url, url, country, all_day, image_position, type')
+        .select('id, title, description, start_date, end_date, location, image_url, url, country, all_day, image_position, type, is_draft')
         .order('start_date', { ascending: true });
+
+      // Safe fallback if is_draft column migration hasn't been applied yet
+      if (error && error.message?.includes('is_draft')) {
+        const fallback = await supabase
+          .from('calendar_events')
+          .select('id, title, description, start_date, end_date, location, image_url, url, country, all_day, image_position, type')
+          .order('start_date', { ascending: true });
+        data = fallback.data as typeof data;
+        error = fallback.error;
+      }
 
       if (error) {
         return { data: eventsCache?.data || [], error: { message: error.message } };

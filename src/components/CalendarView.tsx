@@ -16,6 +16,7 @@ interface CalendarEvent {
     image_size?: string;
     country?: string;
     all_day?: boolean;
+    is_draft?: boolean | null;
 }
 
 interface Props {
@@ -613,34 +614,48 @@ const CalendarView: React.FC<Props> = ({ initialEvents, currentUser, gameSets = 
                                         </div>
 
                                         <div className="min-w-0 flex-1 flex flex-col justify-center gap-1">
-                                            <div className="flex items-center justify-between gap-2">
-                                                <p className="text-[11px] font-semibold text-accent-spirit">
-                                                    {formatCardSchedule(event)}
-                                                </p>
-                                                {evSet && (
-                                                    <span
-                                                        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-rift-900/80 text-rift-300 border border-rift-700/60 shrink-0"
-                                                        title={`${evSet.code} — ${evSet.name}`}
-                                                    >
-                                                        {evSet.name}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className="flex items-center gap-2">
-                                                <h3 className="font-display font-bold text-base sm:text-lg text-rift-50 group-hover:text-accent-spirit transition-colors leading-snug">
-                                                    {event.title}
-                                                </h3>
-                                                {event.country && (
-                                                    <span className="shrink-0">
-                                                        {event.country.toUpperCase() === 'WORLD' ? (
-                                                            <img src="/assets/icons/864e0e4584241547.svg" className="w-4 h-4" alt="World" />
-                                                        ) : (
-                                                            <img src={`https://flagcdn.com/w40/${getCountryCode(event.country)}.png`} width="18" alt={event.country} className="rounded-sm border border-white/10" />
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0 flex flex-col gap-1">
+                                                    <p className="text-[11px] font-semibold text-accent-spirit">
+                                                        {formatCardSchedule(event)}
+                                                    </p>
+                                                    <div className="flex items-center gap-2">
+                                                        <h3 className="font-display font-bold text-base sm:text-lg text-rift-50 group-hover:text-accent-spirit transition-colors leading-snug">
+                                                            {event.title}
+                                                        </h3>
+                                                        {event.country && (
+                                                            <span className="shrink-0">
+                                                                {event.country.toUpperCase() === 'WORLD' ? (
+                                                                    <img src="/assets/icons/864e0e4584241547.svg" className="w-4 h-4" alt="World" />
+                                                                ) : (
+                                                                    <img src={`https://flagcdn.com/w40/${getCountryCode(event.country)}.png`} width="18" alt={event.country} className="rounded-sm border border-white/10" />
+                                                                )}
+                                                            </span>
                                                         )}
-                                                    </span>
-                                                )}
-                                                {isFollowed && (
-                                                    <span className="w-2 h-2 rounded-full bg-[#22ff88] shrink-0" title="Alerte active" />
+                                                        {isFollowed && (
+                                                            <span className="w-2 h-2 rounded-full bg-[#22ff88] shrink-0" title="Alerte active" />
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                {(evSet || event.is_draft) && (
+                                                    <div className="flex flex-col items-end gap-1 shrink-0">
+                                                        {evSet && (
+                                                            <span
+                                                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-rift-900/80 text-rift-300 border border-rift-700/60"
+                                                                title={`${evSet.code} — ${evSet.name}`}
+                                                            >
+                                                                {evSet.name}
+                                                            </span>
+                                                        )}
+                                                        {event.is_draft && (
+                                                            <span
+                                                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-teal-950/60 text-teal-300/90 border border-teal-700/45"
+                                                                title="Format Draft / Scellé"
+                                                            >
+                                                                Draft
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 )}
                                             </div>
                                             {event.location && (

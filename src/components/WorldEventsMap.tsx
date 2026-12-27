@@ -27,6 +27,7 @@ export interface MapEvent {
   all_day?: boolean | null;
   image_position?: string | null;
   type?: string | null;
+  is_draft?: boolean | null;
 }
 
 interface Props {
@@ -1745,28 +1746,45 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
 
                     {/* Details */}
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span
-                          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border shrink-0 ${badge.className}`}
-                        >
-                          {badge.label}
-                        </span>
-                        <span className="text-[11px] text-rift-400 tabular-nums truncate">
-                          {formatDateRange(ev.start_date, ev.end_date)}
-                        </span>
-                        {evSet && (
-                          <span
-                            className="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-rift-800/80 text-rift-300 border border-rift-700/60 shrink-0"
-                            title={`${evSet.code} — ${evSet.name}`}
-                          >
-                            {evSet.name}
-                          </span>
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border shrink-0 ${badge.className}`}
+                            >
+                              {badge.label}
+                            </span>
+                            <span className="text-[11px] text-rift-400 tabular-nums truncate">
+                              {formatDateRange(ev.start_date, ev.end_date)}
+                            </span>
+                          </div>
+
+                          <h3 className="text-sm font-medium text-rift-50 group-hover:text-accent-spirit transition-colors truncate">
+                            {ev.title}
+                          </h3>
+                        </div>
+
+                        {(evSet || ev.is_draft) && (
+                          <div className="flex flex-col items-end gap-1 shrink-0">
+                            {evSet && (
+                              <span
+                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-rift-800/80 text-rift-300 border border-rift-700/60"
+                                title={`${evSet.code} — ${evSet.name}`}
+                              >
+                                {evSet.name}
+                              </span>
+                            )}
+                            {ev.is_draft && (
+                              <span
+                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-teal-950/60 text-teal-300/90 border border-teal-700/45"
+                                title="Format Draft / Scellé"
+                              >
+                                Draft
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
-
-                      <h3 className="text-sm font-medium text-rift-50 group-hover:text-accent-spirit transition-colors truncate">
-                        {ev.title}
-                      </h3>
 
                       <div className="flex items-center gap-1.5 text-xs text-rift-400 truncate">
                         {!selectedCountry && (
@@ -1942,6 +1960,14 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                         {evSet && (
                           <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-rift-950/80 text-rift-200 border border-rift-700/60">
                             {evSet.code !== evSet.name ? `${evSet.code} · ${evSet.name}` : evSet.name}
+                          </span>
+                        )}
+                        {ev.is_draft && (
+                          <span
+                            className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-teal-950/85 text-teal-300/95 border border-teal-700/50"
+                            title="Format Draft / Scellé"
+                          >
+                            Draft
                           </span>
                         )}
                       </div>

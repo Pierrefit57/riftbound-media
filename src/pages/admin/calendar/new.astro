@@ -21,6 +21,7 @@ let image_url = '';
 let image_position = '50% 50%';
 let image_size = 'cover';
 let all_day = true;
+let is_draft = false;
 
 if (Astro.request.method === 'POST') {
   const formData = await Astro.request.formData();
@@ -37,6 +38,7 @@ if (Astro.request.method === 'POST') {
   image_position = formData.get('image_position') as string || '50% 50%';
   image_size = formData.get('image_size') as string || 'cover';
   all_day = formData.get('all_day') === 'on';
+  is_draft = formData.get('is_draft') === 'on';
 
   const parsedStart = start_date ? new Date(start_date) : new Date(NaN);
   const parsedEnd = end_date ? new Date(end_date) : null;
@@ -64,6 +66,7 @@ if (Astro.request.method === 'POST') {
         image_url,
         image_position,
         image_size,
+        is_draft,
         author_id: Astro.locals.user?.id,
       })
       .select('id')
@@ -146,6 +149,18 @@ if (Astro.request.method === 'POST') {
                Ex: FR, KR, WORLD... (pour le drapeau)
              </div>
           </div>
+        </div>
+
+        <div class="flex items-end pb-1">
+          <label for="is_draft" class="inline-flex items-center gap-3 px-4 py-2.5 rounded-lg bg-rift-950 border border-rift-700/50 hover:border-teal-700/60 cursor-pointer transition-colors select-none">
+            <input type="checkbox" id="is_draft" name="is_draft" checked={is_draft}
+              class="w-4 h-4 rounded border-rift-600 bg-rift-900 text-teal-400 focus:ring-teal-500/40 focus:ring-offset-0 cursor-pointer"
+            />
+            <span class="text-sm font-medium text-rift-200">Format Draft / Scellé</span>
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-teal-950/60 text-teal-300/90 border border-teal-700/45">
+              Draft
+            </span>
+          </label>
         </div>
 
         <div class="md:col-span-2">
