@@ -650,9 +650,9 @@ const CalendarView: React.FC<Props> = ({ initialEvents, currentUser, gameSets = 
                                                         {event.is_draft && (
                                                             <span
                                                                 className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-teal-950/60 text-teal-300/90 border border-teal-700/45"
-                                                                title="Format Draft / Scellé"
+                                                                title="Format Scellé"
                                                             >
-                                                                Draft
+                                                                Scellé
                                                             </span>
                                                         )}
                                                     </div>
