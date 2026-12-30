@@ -138,19 +138,21 @@ const upcomingEvents = (rawUpcoming || [])
           Tout voir <span>→</span>
         </a>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div class="flex overflow-x-auto snap-x snap-mandatory scroll-pl-4 gap-4 -mx-4 px-4 pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-6">
         {latestNews.map((article) => (
-          <NewsCard
-            title={article.title}
-            summary={article.summary || ''}
-            image={proxyUrl(article.image_url)}
-            tags={article.tags || []}
-            author=""
-            pubDate={new Date(article.published_at || article.created_at)}
-            slug={article.slug}
-            articleNumber={article.article_number}
-            highlighted={article.highlighted || false}
-          />
+          <div class="w-[82vw] max-w-[330px] shrink-0 snap-start sm:w-auto sm:max-w-none sm:shrink">
+            <NewsCard
+              title={article.title}
+              summary={article.summary || ''}
+              image={proxyUrl(article.image_url)}
+              tags={article.tags || []}
+              author=""
+              pubDate={new Date(article.published_at || article.created_at)}
+              slug={article.slug}
+              articleNumber={article.article_number}
+              highlighted={article.highlighted || false}
+            />
+          </div>
         ))}
       </div>
     </section>
@@ -159,13 +161,13 @@ const upcomingEvents = (rawUpcoming || [])
   <!-- Upcoming Events Strip -->
   {upcomingEvents.length > 0 && (
     <section class="max-w-7xl mx-auto px-4 sm:px-6 mb-16">
-      <div class="flex items-center justify-between mb-6">
-        <div class="flex items-center gap-3">
-          <div class="w-1 h-6 rounded-full bg-gradient-to-b from-accent-spirit to-[#7c8ce4]"></div>
-          <h2 class="text-xl font-display font-bold text-rift-100">Prochains rendez-vous</h2>
+      <div class="flex items-center justify-between gap-2 mb-6">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-1 h-6 rounded-full bg-gradient-to-b from-accent-spirit to-[#7c8ce4] shrink-0"></div>
+          <h2 class="text-lg sm:text-xl font-display font-bold text-rift-100 whitespace-nowrap">Prochains rendez-vous</h2>
         </div>
-        <a href="/calendar" class="text-sm text-accent-spirit hover:text-accent-forge font-medium transition-colors duration-300 flex items-center gap-1">
-          Voir le calendrier <span>→</span>
+        <a href="/calendar" class="text-xs sm:text-sm text-accent-spirit hover:text-accent-forge font-medium transition-colors duration-300 flex items-center gap-1 whitespace-nowrap shrink-0">
+          Calendrier <span>→</span>
         </a>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
