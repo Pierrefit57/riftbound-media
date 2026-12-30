@@ -220,16 +220,13 @@ const upcomingEvents = (rawUpcoming || [])
         </a>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
         {displayedInterviews.map((item) => {
           const guestTitle = stripInterviewPrefix(item.title);
           const cover = proxyUrl(item.image_url);
           return (
-            <a
-              href={articleUrl(item)}
-              class="group rounded-2xl bg-rift-800/35 hover:bg-rift-800/60 border border-rift-700/50 hover:border-accent-spirit/40 p-3 sm:p-3.5 transition-colors duration-150 flex items-center gap-4 overflow-hidden"
-            >
-              <div class="w-32 sm:w-40 aspect-video shrink-0 rounded-xl overflow-hidden border border-rift-700/50 bg-rift-900">
+            <a href={articleUrl(item)} class="group block">
+              <div class="aspect-video rounded-xl overflow-hidden border border-rift-700/50 group-hover:border-accent-spirit/60 bg-rift-900 shadow-lg shadow-black/25 transition-all duration-200 group-hover:-translate-y-0.5">
                 {cover ? (
                   <img
                     src={cover}
@@ -242,24 +239,17 @@ const upcomingEvents = (rawUpcoming || [])
                   <div class="w-full h-full bg-gradient-to-br from-rift-800 to-rift-950" />
                 )}
               </div>
-              <div class="min-w-0 flex-1 flex flex-col justify-center gap-1.5">
-                <h3 class="font-display font-bold text-sm sm:text-base text-rift-100 group-hover:text-accent-spirit transition-colors line-clamp-2 leading-snug">
-                  {guestTitle}
-                </h3>
-                {item.summary && (
-                  <p class="text-xs text-rift-400 line-clamp-1 hidden sm:block">
-                    {item.summary}
-                  </p>
-                )}
-                <p class="text-[11px] text-rift-500">
-                  {new Date(item.published_at || item.created_at).toLocaleDateString('fr-FR', {
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric',
-                    timeZone: 'Europe/Paris',
-                  })}
-                </p>
-              </div>
+              <h3 class="mt-2.5 font-display font-bold text-sm text-rift-100 group-hover:text-accent-spirit transition-colors line-clamp-2 leading-snug">
+                {guestTitle}
+              </h3>
+              <p class="mt-1 text-[11px] text-rift-400">
+                {new Date(item.published_at || item.created_at).toLocaleDateString('fr-FR', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                  timeZone: 'Europe/Paris',
+                })}
+              </p>
             </a>
           );
         })}
