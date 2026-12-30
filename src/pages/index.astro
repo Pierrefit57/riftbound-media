@@ -4,6 +4,7 @@ export const prerender = false;
 import MainLayout from '../layouts/MainLayout.astro';
 import NewsCard from '../components/NewsCard.astro';
 import { proxyUrl } from '../lib/proxy';
+import { articleUrl } from '../lib/articleUrl';
 import { supabase } from '../lib/supabase';
 import errataSets from '../data/errata-sets.json';
 import coreRulesFr from '../data/rules-fr-v1.5.json';
@@ -12,15 +13,29 @@ import coreRulesFr from '../data/rules-fr-v1.5.json';
 Astro.response.headers.set('Cache-Control', 'private, max-age=60');
 
 // Articles depuis Supabase (colonnes spécifiques = moins d'egress)
-const { data: latestArticles, error: latestError } = await supabase
-  .from('articles')
-  .select('id, title, slug, summary, image_url, tags, published_at, created_at, article_number, highlighted')
-  .eq('published', true)
-  .order('published_at', { ascending: false })
-  .order('created_at', { ascending: false })
-  .limit(6);
+const [{ data: latestArticles, error: latestError }, { data: rawInterviews }] = await Promise.all([
+  supabase
+    .from('articles')
+    .select('id, title, slug, summary, image_url, tags, published_at, created_at, article_number, highlighted')
+    .eq('published', true)
+    .order('published_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(6),
+  supabase
+    .from('articles')
+    .select('id, title, slug, image_url, published_at, created_at, article_number')
+    .eq('published', true)
+    .ilike('title', '%interview%')
+    .order('published_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(12),
+]);
 
 const latestNews = latestArticles || [];
+const interviewSeries = (rawInterviews || []).filter((a) => /^l['’]interview/i.test((a.title || '').trim()));
+const displayedInterviews = interviewSeries.slice(0, 4);
+const stripInterviewPrefix = (title: string) =>
+  title.replace(/^l['’]interview\s*[:\-–—]\s*/i, '').trim() || title;
 const sampleErrata =
   (errataSets.vendetta || []).find((e) => e.cardName === 'Astral Heron') ||
   (errataSets.radiance || [])[0];
@@ -188,6 +203,61 @@ const upcomingEvents = (rawUpcoming || [])
             )}
           </a>
         ))}
+      </div>
+    </section>
+  )}
+
+  <!-- L'interview Series Strip -->
+  {displayedInterviews.length > 0 && (
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 mb-16">
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-3">
+          <div class="w-1 h-6 rounded-full bg-gradient-to-b from-accent-sakura to-[#7c8ce4]"></div>
+          <h2 class="text-xl font-display font-bold text-rift-100">L'interview</h2>
+        </div>
+        <a href="/interviews" class="text-sm text-accent-spirit hover:text-accent-forge font-medium transition-colors duration-300 flex items-center gap-1">
+          Voir la série <span>→</span>
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {displayedInterviews.map((item) => {
+          const guestTitle = stripInterviewPrefix(item.title);
+          const cover = proxyUrl(item.image_url);
+          return (
+            <a
+              href={articleUrl(item)}
+              class="group rounded-2xl bg-rift-800/35 border border-rift-700/50 hover:border-accent-spirit/40 overflow-hidden transition-colors duration-150 flex flex-col"
+            >
+              <div class="relative aspect-video bg-rift-900 overflow-hidden">
+                {cover ? (
+                  <img
+                    src={cover}
+                    alt={item.title}
+                    loading="lazy"
+                    decoding="async"
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                ) : (
+                  <div class="w-full h-full bg-gradient-to-br from-rift-800 to-rift-950" />
+                )}
+              </div>
+              <div class="p-3.5 flex-1 flex flex-col justify-between gap-2">
+                <h3 class="font-display font-bold text-sm text-rift-100 group-hover:text-accent-spirit transition-colors line-clamp-2 leading-snug">
+                  {guestTitle}
+                </h3>
+                <p class="text-[11px] text-rift-400">
+                  {new Date(item.published_at || item.created_at).toLocaleDateString('fr-FR', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                    timeZone: 'Europe/Paris',
+                  })}
+                </p>
+              </div>
+            </a>
+          );
+        })}
       </div>
     </section>
   )}

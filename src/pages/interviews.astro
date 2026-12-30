@@ -1,0 +1,81 @@
+---
+export const prerender = false;
+
+import MainLayout from '../layouts/MainLayout.astro';
+import NewsCard from '../components/NewsCard.astro';
+import { supabase } from '../lib/supabase';
+import { proxyUrl } from '../lib/proxy';
+
+Astro.response.headers.set('Cache-Control', 'private, max-age=60');
+
+const { data: allArticles } = await supabase
+  .from('articles')
+  .select('id, title, slug, summary, image_url, tags, published_at, created_at, article_number, highlighted')
+  .eq('published', true)
+  .order('published_at', { ascending: false })
+  .order('created_at', { ascending: false });
+
+const interviews = (allArticles || []).filter((a) => /^l['’]interview/i.test((a.title || '').trim()));
+---
+
+<MainLayout
+  title="L'interview"
+  description="Découvrez la série L'interview de Riftbound Media : rencontres exclusives avec les joueurs, commentateurs, arbitres et acteurs clés de Riftbound TCG."
+  image="/og/news.jpg"
+>
+  <div class="relative pt-16 pb-24 overflow-hidden">
+    <!-- Radiance Shading Background -->
+    <div
+      class="absolute inset-x-0 top-0 h-[500px] pointer-events-none z-0"
+      style="background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124,140,228,0.30), transparent);"
+    ></div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
+      <div class="mb-12 text-center">
+        <div class="flex items-center justify-center gap-3 mb-3">
+          <div class="h-px w-8 bg-gradient-to-r from-transparent to-[#7c8ce4]/50"></div>
+          <span class="text-[#7c8ce4] text-xs font-display tracking-[0.2em] uppercase">Actualités</span>
+          <div class="h-px w-8 bg-gradient-to-l from-transparent to-[#7c8ce4]/50"></div>
+        </div>
+        <h1 class="text-3xl md:text-4xl font-display font-bold text-rift-100 mb-3">L'interview</h1>
+        <p class="text-rift-300 leading-relaxed max-w-2xl mx-auto text-sm sm:text-base">
+          Rencontres exclusives avec les acteurs qui font vivre la scène francophone et internationale de Riftbound.
+        </p>
+      </div>
+
+      {interviews.length === 0 ? (
+        <div class="text-center py-16 rounded-2xl bg-rift-800/30 border border-rift-700/50">
+          <p class="text-rift-400 font-display">Aucun épisode publié pour le moment.</p>
+        </div>
+      ) : (
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {interviews.map((article) => (
+            <NewsCard
+              title={article.title}
+              summary={article.summary || ''}
+              image={proxyUrl(article.image_url)}
+              tags={article.tags || []}
+              author=""
+              pubDate={new Date(article.published_at || article.created_at)}
+              slug={article.slug}
+              articleNumber={article.article_number}
+              highlighted={article.highlighted || false}
+            />
+          ))}
+        </div>
+      )}
+
+      <div class="flex items-center justify-end mt-10">
+        <a
+          href="/news"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-rift-700/50 text-xs font-medium text-rift-400 hover:text-accent-spirit hover:border-accent-spirit/40 transition-all duration-300 group"
+        >
+          <svg class="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+          <span>Toutes les actualités</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</MainLayout>

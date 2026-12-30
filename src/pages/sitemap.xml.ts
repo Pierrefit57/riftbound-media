@@ -19,6 +19,7 @@ export const GET: APIRoute = async () => {
   const staticPages = [
     { url: '/',                priority: '1.0', changefreq: 'daily',   lastmod: today },
     { url: '/news',            priority: '0.9', changefreq: 'daily',   lastmod: today },
+    { url: '/interviews',      priority: '0.8', changefreq: 'weekly',  lastmod: today },
     { url: '/rules/base',                   priority: '0.8', changefreq: 'weekly',  lastmod: today },
     { url: '/rules/en/base',                priority: '0.7', changefreq: 'weekly',  lastmod: today },
     { url: '/rules/tournoi',                priority: '0.7', changefreq: 'weekly',  lastmod: today },
