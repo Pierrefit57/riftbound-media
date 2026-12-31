@@ -313,6 +313,31 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
   const suppressClickRef = useRef(false);
   const preferredSideRef = useRef<Map<string, boolean>>(new Map());
   const mapStageRef = useRef<HTMLDivElement | null>(null);
+  const [stageWidth, setStageWidth] = useState<number>(MAP_WIDTH);
+  const isCompactStage = stageWidth < 480;
+
+  // Measure rendered map stage width so callout pill layout uses true CSS pixels on every viewport
+  useEffect(() => {
+    const stage = mapStageRef.current;
+    if (!stage) return;
+
+    const initialWidth = Math.round(stage.getBoundingClientRect().width);
+    if (initialWidth > 0) {
+      setStageWidth(initialWidth);
+    }
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const next = Math.round(entry.contentRect.width);
+      if (next > 0) {
+        setStageWidth((prev) => (prev === next ? prev : next));
+      }
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
 
   // Auto-deselect country when zooming back out toward world view
   useEffect(() => {
@@ -324,10 +349,10 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
     }
   }, [transform.zoom, selectedCountry, activeRegion]);
 
-  // Reset remembered pill sides whenever the selected country changes
+  // Reset remembered pill sides whenever the selected country or layout density changes
   useEffect(() => {
     preferredSideRef.current.clear();
-  }, [selectedCountry]);
+  }, [selectedCountry, isCompactStage]);
 
   useEffect(() => {
     return () => {
@@ -978,48 +1003,57 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
 
   const selectedCountryName = selectedCountry ? getCountryNameFr(selectedCountry) : null;
 
-  // Compute sleek compact callout pills for the selected country with real 2D anti-overlap placement
+  // Compute sleek compact callout pills for the selected country with real 2D anti-overlap placement in CSS pixels
   const countryCallouts = useMemo(() => {
     if (!selectedCountry || transform.zoom < 1.5) return [];
     const countryPins = pins.filter((p) => p.iso2 === selectedCountry);
 
-    const PILL_H = 24;
-    const GAP_X = 12;
-    const PAD = 6;
+    const stageW = stageWidth > 0 ? stageWidth : MAP_WIDTH;
+    const scale = stageW / MAP_WIDTH;
+    const stageH = stageW * (MAP_HEIGHT / MAP_WIDTH);
+
+    const PILL_H = isCompactStage ? 18 : 22;
+    const GAP_X = isCompactStage ? 6 : 11;
+    const PAD_X = isCompactStage ? 4 : 6;
+    const PAD_Y = isCompactStage ? 3 : 5;
+    const EDGE_X = isCompactStage ? 6 : 10;
+    const EDGE_Y_TOP = isCompactStage ? 12 : 44;
+    const EDGE_Y_BOTTOM = isCompactStage ? 12 : 44;
 
     const items = countryPins.map((pin) => {
-      const vx = pin.x * transform.zoom + transform.tx;
-      const vy = pin.y * transform.zoom + transform.ty;
+      const px = (pin.x * transform.zoom + transform.tx) * scale;
+      const py = (pin.y * transform.zoom + transform.ty) * scale;
       const firstEv = pin.events[0];
       const dateText =
         pin.events.length === 1
           ? formatCompactDate(firstEv.start_date, firstEv.end_date)
           : `${formatCompactDate(firstEv.start_date, firstEv.end_date)} (+${pin.events.length - 1})`;
-      const labelText = `${pin.cityLabel} · ${dateText}`;
-      const estW = Math.max(76, Math.round(labelText.length * 5.6 + 24));
+      const estW = isCompactStage
+        ? Math.min(126, Math.max(40, Math.round(pin.cityLabel.length * 5.4 + 20)))
+        : Math.max(76, Math.round(`${pin.cityLabel} · ${dateText}`.length * 5.6 + 24));
       const remembered = preferredSideRef.current.get(pin.key);
-      let flipLeft = remembered !== undefined ? remembered : vx + GAP_X + estW > MAP_WIDTH - 12;
+      let flipLeft = remembered !== undefined ? remembered : px + GAP_X + estW > stageW - EDGE_X;
       // Still respect map edges if the remembered side would clip
-      if (flipLeft && vx - GAP_X - estW < 12 && vx + GAP_X + estW <= MAP_WIDTH - 12) {
+      if (flipLeft && px - GAP_X - estW < EDGE_X && px + GAP_X + estW <= stageW - EDGE_X) {
         flipLeft = false;
-      } else if (!flipLeft && vx + GAP_X + estW > MAP_WIDTH - 12 && vx - GAP_X - estW >= 12) {
+      } else if (!flipLeft && px + GAP_X + estW > stageW - EDGE_X && px - GAP_X - estW >= EDGE_X) {
         flipLeft = true;
       }
 
       return {
         pin,
-        vx,
-        vy,
+        px,
+        py,
         dateText,
         estW,
         flipLeft,
-        // Center-y of the pill in SVG viewport coordinates (starts aligned with pin head)
-        cy: vy - 11,
+        // Center-y of the pill in rendered CSS pixels (starts aligned with scaled pin head)
+        cy: py - Math.round(11 * scale),
       };
     });
 
     const getBox = (it: (typeof items)[number]) => {
-      const x0 = it.flipLeft ? it.vx - GAP_X - it.estW : it.vx + GAP_X;
+      const x0 = it.flipLeft ? it.px - GAP_X - it.estW : it.px + GAP_X;
       const x1 = x0 + it.estW;
       const y0 = it.cy - PILL_H / 2;
       const y1 = it.cy + PILL_H / 2;
@@ -1033,22 +1067,24 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
         const b = items[j];
         const ba = getBox(a);
         const bb = getBox(b);
-        const overlapX = ba.x0 < bb.x1 + PAD && ba.x1 + PAD > bb.x0;
-        const overlapY = ba.y0 < bb.y1 + PAD && ba.y1 + PAD > bb.y0;
+        const overlapX = ba.x0 < bb.x1 + PAD_X && ba.x1 + PAD_X > bb.x0;
+        const overlapY = ba.y0 < bb.y1 + PAD_Y && ba.y1 + PAD_Y > bb.y0;
         if (overlapX && overlapY) {
-          const leftMost = a.vx <= b.vx ? a : b;
-          const rightMost = a.vx <= b.vx ? b : a;
-          if (!leftMost.flipLeft && leftMost.vx - GAP_X - leftMost.estW > 12) {
+          const leftMost = a.px <= b.px ? a : b;
+          const rightMost = a.px <= b.px ? b : a;
+          if (!leftMost.flipLeft && leftMost.px - GAP_X - leftMost.estW > EDGE_X) {
             leftMost.flipLeft = true;
-          } else if (rightMost.flipLeft && rightMost.vx + GAP_X + rightMost.estW < MAP_WIDTH - 12) {
+          } else if (rightMost.flipLeft && rightMost.px + GAP_X + rightMost.estW < stageW - EDGE_X) {
             rightMost.flipLeft = false;
           }
         }
       }
     }
 
-    // Pass 2: iterative vertical relaxation so zero pills ever overlap
-    for (let iter = 0; iter < 10; iter++) {
+    // Pass 2: iterative vertical relaxation so zero pills ever overlap, including near top/bottom borders
+    const minCy = EDGE_Y_TOP;
+    const maxCy = Math.max(minCy, stageH - EDGE_Y_BOTTOM);
+    for (let iter = 0; iter < 14; iter++) {
       let moved = false;
       for (let i = 0; i < items.length; i++) {
         for (let j = i + 1; j < items.length; j++) {
@@ -1056,17 +1092,25 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
           const b = items[j];
           const ba = getBox(a);
           const bb = getBox(b);
-          const overlapX = ba.x0 < bb.x1 + PAD && ba.x1 + PAD > bb.x0;
-          const overlapY = ba.y0 < bb.y1 + PAD && ba.y1 + PAD > bb.y0;
+          const overlapX = ba.x0 < bb.x1 + PAD_X && ba.x1 + PAD_X > bb.x0;
+          const overlapY = ba.y0 < bb.y1 + PAD_Y && ba.y1 + PAD_Y > bb.y0;
           if (overlapX && overlapY) {
-            const needed = PILL_H + PAD - Math.abs(a.cy - b.cy);
-            const push = Math.max(4, needed / 2 + 1);
-            if (a.cy <= b.cy) {
-              a.cy -= push;
-              b.cy += push;
-            } else {
-              a.cy += push;
-              b.cy -= push;
+            const needed = PILL_H + PAD_Y - Math.abs(a.cy - b.cy);
+            const push = Math.max(2, needed / 2 + 0.5);
+            const upper = a.cy <= b.cy ? a : b;
+            const lower = a.cy <= b.cy ? b : a;
+            upper.cy -= push;
+            lower.cy += push;
+
+            if (upper.cy < minCy) {
+              const overflow = minCy - upper.cy;
+              upper.cy = minCy;
+              lower.cy = Math.min(maxCy, lower.cy + overflow);
+            }
+            if (lower.cy > maxCy) {
+              const overflow = lower.cy - maxCy;
+              lower.cy = maxCy;
+              upper.cy = Math.max(minCy, upper.cy - overflow);
             }
             moved = true;
           }
@@ -1083,13 +1127,13 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
     // Clamp inside visible frame
     return items
       .map((it) => {
-        const clampedCy = Math.min(MAP_HEIGHT - 44, Math.max(44, it.cy));
-        const leftPct = (it.vx / MAP_WIDTH) * 100;
-        const topPct = (clampedCy / MAP_HEIGHT) * 100;
-        return { ...it, cy: clampedCy, leftPct, topPct };
+        const clampedCy = Math.min(maxCy, Math.max(minCy, it.cy));
+        const leftPct = (it.px / stageW) * 100;
+        const topPct = (clampedCy / stageH) * 100;
+        return { ...it, cy: clampedCy, leftPct, topPct, gapPx: GAP_X };
       })
       .filter((it) => it.leftPct >= -4 && it.leftPct <= 104 && it.topPct >= -4 && it.topPct <= 104);
-  }, [selectedCountry, pins, transform]);
+  }, [selectedCountry, pins, transform, stageWidth, isCompactStage]);
 
   const handleToggleTier = (tier: Exclude<TierKey, 'all'>) => {
     const nextTier: TierKey = activeTier === tier ? 'all' : tier;
@@ -1402,14 +1446,14 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
               </g>
             </svg>
 
-            {/* Sleek single-line date pills when zoomed into a country (tablet & desktop) */}
+            {/* Sleek single-line callout pills when zoomed into a country (city-only on compact mobile screens) */}
             {countryCallouts.length > 0 && (
               <div
-                className={`hidden sm:block pointer-events-none absolute inset-0 z-10 overflow-hidden transition-opacity duration-150 ease-out ${
+                className={`pointer-events-none absolute inset-0 z-10 overflow-hidden transition-opacity duration-150 ease-out ${
                   calloutsVisible ? 'opacity-100' : 'opacity-0'
                 }`}
               >
-                {countryCallouts.map(({ pin, leftPct, topPct, flipLeft, dateText }) => {
+                {countryCallouts.map(({ pin, leftPct, topPct, flipLeft, dateText, gapPx }) => {
                   const isHovered = hoveredPinKey === pin.key;
                   const dotColor = getTierVisual(pin.tier).dotClass;
 
@@ -1430,14 +1474,16 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                         left: `${leftPct}%`,
                         top: `${topPct}%`,
                         transform: flipLeft
-                          ? 'translate(calc(-100% - 11px), -50%)'
-                          : 'translate(11px, -50%)',
+                          ? `translate(calc(-100% - ${gapPx}px), -50%)`
+                          : `translate(${gapPx}px, -50%)`,
                         transition:
                           isDragging || isInstantTransform
                             ? 'none'
                             : 'left 280ms cubic-bezier(0.2, 0.85, 0.25, 1), top 280ms cubic-bezier(0.2, 0.85, 0.25, 1), border-color 150ms ease, background-color 150ms ease',
                       }}
-                      className={`pointer-events-auto absolute h-[22px] inline-flex items-center gap-1.5 px-2 rounded-full border backdrop-blur-md shadow-sm whitespace-nowrap focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-spirit/70 ${
+                      className={`pointer-events-auto absolute inline-flex items-center rounded-full border backdrop-blur-md shadow-sm whitespace-nowrap focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-spirit/70 ${
+                        isCompactStage ? 'h-[18px] gap-1 px-1.5' : 'h-[22px] gap-1.5 px-2'
+                      } ${
                         flipLeft ? 'flex-row-reverse' : 'flex-row'
                       } ${
                         isHovered
@@ -1446,13 +1492,23 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                       }`}
                     >
                       <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} />
-                      <span className="text-[11px] font-medium text-rift-50 leading-normal">
+                      <span
+                        className={
+                          isCompactStage
+                            ? 'text-[10px] font-medium text-rift-50 leading-none max-w-[110px] truncate'
+                            : 'text-[11px] font-medium text-rift-50 leading-normal'
+                        }
+                      >
                         {pin.cityLabel}
                       </span>
-                      <span className="text-rift-500 text-[10px] leading-normal">·</span>
-                      <span className="text-[10px] text-rift-300 tabular-nums leading-normal">
-                        {dateText}
-                      </span>
+                      {!isCompactStage && (
+                        <>
+                          <span className="text-rift-500 text-[10px] leading-normal">·</span>
+                          <span className="text-[10px] text-rift-300 tabular-nums leading-normal">
+                            {dateText}
+                          </span>
+                        </>
+                      )}
                     </button>
                   );
                 })}
