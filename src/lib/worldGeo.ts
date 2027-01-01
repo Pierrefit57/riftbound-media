@@ -139,6 +139,8 @@ export const CITY_COORDS: Array<{ keywords: string[]; label: string; coords: [nu
   { keywords: ['los angeles'], label: 'Los Angeles', coords: [-118.24, 34.05] },
   { keywords: ['san diego'], label: 'San Diego', coords: [-117.16, 32.72] },
   { keywords: ['chicago'], label: 'Chicago', coords: [-87.63, 41.88] },
+  { keywords: ['madison'], label: 'Madison', coords: [-89.4, 43.07] },
+  { keywords: ['libertyville'], label: 'Libertyville', coords: [-87.95, 42.28] },
   { keywords: ['seattle'], label: 'Seattle', coords: [-122.33, 47.61] },
   { keywords: ['boston'], label: 'Boston', coords: [-71.06, 42.36] },
   { keywords: ['san francisco'], label: 'San Francisco', coords: [-122.42, 37.77] },
