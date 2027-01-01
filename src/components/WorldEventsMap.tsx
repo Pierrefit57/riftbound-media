@@ -1843,7 +1843,11 @@ const WorldEventsMap: React.FC<Props> = ({ events, gameSets = [] }) => {
                       </div>
 
                       <div className="flex items-center gap-1.5 text-xs text-rift-400 truncate">
-                        {!selectedCountry && (
+                        {selectedCountry ? (
+                          <span aria-hidden="true" className="shrink-0 leading-none">
+                            📍
+                          </span>
+                        ) : (
                           <img
                             src={getFlagUrl(ev.iso2)}
                             alt={ev.iso2}
